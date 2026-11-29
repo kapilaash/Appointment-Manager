@@ -15,12 +15,22 @@ from app.auth.notices import ACCOUNT_EVENT_PREFIX, account_notice_email
 from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.db.session import AsyncSessionLocal
+from app.notifications import booking_texts as texts
+from app.notifications.delivery import (
+    ACCOUNT,
+    CHANGE_REQUESTS,
+    Alert,
+    alert_users,
+    push_to_booking_followers,
+)
 from app.observability.error_tracking import (
     capture_exception,
     configure_error_tracking,
     worker_span,
 )
+from app.scheduling import bookings
 from app.scheduling import change_requests as cr
+from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment, ChangeRequest, NotificationEvent, OutboxEvent
 from app.search.indexing import rebuild_appointment_index, sync_appointment
 from app.search.meili import SEARCH_EVENT_TYPE, ensure_appointment_index
@@ -48,7 +58,7 @@ def _booking_notification_body(
     event_label: str,
     student_name: str,
     parent_name: str,
-    contact_email: str,
+    contact: str,
     coach_name: str,
     student_local_time: str,
     coach_local_time: str,
@@ -61,7 +71,7 @@ def _booking_notification_body(
         f"A chess demo class has been {event_label}.\n\n"
         f"Student: {student_name}\n"
         f"Parent/guardian: {parent_name}\n"
-        f"Contact: {contact_email}\n"
+        f"Contact: {contact}\n"
         f"Coach: {coach_name}\n"
         f"When: {student_local_time}\n"
         f"Coach local time: {coach_local_time}\n"
@@ -120,10 +130,13 @@ async def _send_once(
     body: str,
     event_key: str,
     event_type: str,
+    appointment_id: Any = None,
     change_request_id: Any = None,
     user_id: Any = None,
 ) -> None:
-    """Send one message per (outbox event, recipient), surviving worker retries."""
+    """Send one email per (outbox event, recipient), surviving worker retries."""
+    if not settings.EMAIL_ENABLED or not address:
+        return
     record_query = select(NotificationEvent).where(
         NotificationEvent.event_key == event_key,
         NotificationEvent.recipient == address,
@@ -133,6 +146,7 @@ async def _send_once(
         return
     if record is None:
         record = NotificationEvent(
+            appointment_id=appointment_id,
             change_request_id=change_request_id,
             user_id=user_id,
             event_type=event_type,
@@ -179,21 +193,26 @@ async def _deliver_change_request_event(
     coach = await db.get(Instructor, request.instructor_id)
     coach_user = await db.get(User, coach.user_id) if coach else None
     reviewer = await db.get(User, request.reviewed_by) if request.reviewed_by else None
+    label = cr.REQUEST_LABELS.get(request.request_type, "Change request")
+    coach_name = coach.display_name if coach else "A coach"
     if event_type == cr.SUBMITTED_EVENT:
-        recipients = list(
-            (
-                await db.scalars(
-                    select(User.email).where(
-                        User.role == UserRole.ADMIN,
-                        User.is_active.is_(True),
-                    )
-                )
-            ).all()
-        )
+        people = await _active_admins(db)
+        alert = Alert(CHANGE_REQUESTS, "Approval needed", f"{coach_name}: {label}", "/requests")
     elif event_type == cr.REVIEWED_EVENT:
-        recipients = [coach_user.email] if coach_user and coach_user.is_active else []
+        people = [coach_user] if coach_user and coach_user.is_active else []
+        outcome = "approved" if request.status == cr.APPROVED else "not approved"
+        alert = Alert(CHANGE_REQUESTS, f"Request {outcome}", label, "/my-requests")
     else:
         raise ValueError(f"Unsupported change request event: {event_type}")
+    recipients = [person.email for person in people]
+    await alert_users(
+        db,
+        users=people,
+        alert=alert,
+        event_key=event_key,
+        event_type=event_type,
+        subject={"change_request_id": request.id},
+    )
     subject, body = change_request_email(
         event_type=event_type,
         request=request,
@@ -223,6 +242,16 @@ async def _deliver_account_event(db: Any, *, event_key: str, event_type: str, us
         name=user.full_name,
         reset_url=f"{settings.FRONTEND_URL.rstrip('/')}/forgot-password",
     )
+    await alert_users(
+        db,
+        users=[user],
+        alert=Alert(
+            ACCOUNT, subject, "If this wasn't you, contact an academy admin now.", "/profile"
+        ),
+        event_key=event_key,
+        event_type=event_type,
+        subject={"user_id": user.id},
+    )
     await _send_once(
         db,
         address=user.email,
@@ -232,6 +261,161 @@ async def _deliver_account_event(db: Any, *, event_key: str, event_type: str, us
         event_type=event_type,
         user_id=user.id,
     )
+
+
+async def _active_admins(db: Any) -> list[User]:
+    return list(
+        (
+            await db.scalars(
+                select(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+            )
+        ).all()
+    )
+
+
+async def _deliver_booking_event(
+    db: Any, *, event_key: str, event_type: str, appointment_id: Any, payload: dict[str, Any]
+) -> None:
+    """Tell staff (bell + push), the client (push on a followed device) and, if email is on,
+    everyone with an address."""
+    if event_type not in texts.BOOKING_EVENTS:
+        raise ValueError(f"Unsupported notification event: {event_type}")
+    appointment = await db.scalar(
+        select(Appointment)
+        .options(selectinload(Appointment.student))
+        .where(Appointment.id == appointment_id)
+    )
+    if appointment is None:
+        raise ValueError("Booking no longer exists")
+    student = appointment.student
+    instructor = await db.get(Instructor, appointment.instructor_id)
+    coach_user = await db.get(User, instructor.user_id) if instructor else None
+    creator = await db.get(User, appointment.created_by) if appointment.created_by else None
+    academy = await load_academy_settings(db)
+
+    coach_zone = ZoneInfo(instructor.timezone if instructor else "UTC")
+    client_zone = ZoneInfo(student.timezone) if student else coach_zone
+    starts = (
+        datetime.fromisoformat(payload["starts_at"])
+        if payload.get("starts_at")
+        else appointment.starts_at
+    )
+    ends = (
+        datetime.fromisoformat(payload["ends_at"])
+        if payload.get("ends_at")
+        else appointment.ends_at
+    )
+    reason = payload.get("reason") or (
+        appointment.decline_reason if event_type == texts.DECLINED else None
+    )
+    facts = texts.BookingFacts(
+        reference=appointment.reference,
+        client_name=student.name if student else "Deleted student",
+        coach_name=instructor.display_name if instructor else "Coach",
+        coach_time=texts.short_time(starts.astimezone(coach_zone)),
+        client_time=texts.short_time(starts.astimezone(client_zone)),
+        reason=reason,
+    )
+    subject_ids = {"appointment_id": appointment.id}
+
+    # 1. Staff: requests and expiries go to every admin; everything else to the coach.
+    alert = texts.staff_alert(event_type, facts)
+    if alert is not None:
+        staff = (
+            await _active_admins(db)
+            if event_type in (texts.REQUESTED, texts.EXPIRED)
+            else [coach_user]
+            if coach_user and coach_user.is_active
+            else []
+        )
+        await alert_users(
+            db,
+            users=staff,
+            alert=alert,
+            event_key=event_key,
+            event_type=event_type,
+            subject=subject_ids,
+        )
+
+    # 2. The client's own devices, if they asked to be notified.
+    message = texts.client_push(event_type, facts)
+    if message is not None:
+        await push_to_booking_followers(
+            db,
+            appointment_id=appointment.id,
+            message=message,
+            event_key=event_key,
+            event_type=event_type,
+        )
+
+    # 3. Email (skipped inside _send_once when email is off or there is no address).
+    client_address = student.email if student else None
+    simple = texts.client_email(
+        event_type, facts, contact_phone=academy["academy_contact_phone"] or None
+    )
+    if simple is not None:
+        subject, body = simple
+        await _send_once(
+            db,
+            address=client_address or "",
+            subject=subject,
+            body=body,
+            event_key=event_key,
+            event_type=event_type,
+            **subject_ids,
+        )
+    if event_type in (texts.DECLINED, texts.EXPIRED):
+        return
+    if event_type == texts.REQUESTED:
+        staff_addresses = [admin.email for admin in await _active_admins(db)]
+        label = "requested"
+    else:
+        staff_addresses = [
+            address
+            for address in (
+                coach_user.email if coach_user else None,
+                creator.email if creator else None,
+                client_address,
+            )
+            if address
+        ]
+        label = {
+            texts.CREATED: "booked",
+            texts.CONFIRMED: "confirmed",
+            texts.RESCHEDULED: "rescheduled",
+            texts.CANCELLED: "cancelled",
+        }[event_type]
+    contact = " · ".join(
+        part for part in ((student.phone if student else None), client_address) if part
+    )
+    body = _booking_notification_body(
+        event_label=label,
+        student_name=facts.client_name,
+        parent_name=(student.parent_name or "Not provided") if student else "Not provided",
+        contact=contact or "Removed",
+        coach_name=facts.coach_name,
+        student_local_time=(
+            f"{starts.astimezone(client_zone):%A, %B %d, %Y at %I:%M %p %Z} – "
+            f"{ends.astimezone(client_zone):%I:%M %p %Z}"
+        ),
+        coach_local_time=(
+            f"{starts.astimezone(coach_zone):%A, %B %d, %Y at %I:%M %p %Z} – "
+            f"{ends.astimezone(coach_zone):%I:%M %p %Z}"
+        ),
+        meeting_url=appointment.meeting_url or "Not set",
+        reason=reason,
+        booking_reference=appointment.reference,
+    )
+    for address in dict.fromkeys(staff_addresses):
+        await _send_once(
+            db,
+            address=address,
+            subject=f"Chess demo class {label}",
+            body=body,
+            event_key=event_key,
+            event_type=event_type,
+            **subject_ids,
+        )
 
 
 async def _process_outbox(ctx: dict[str, Any]) -> int:
@@ -279,131 +463,13 @@ async def _process_outbox(ctx: dict[str, Any]) -> int:
                         request_id=appointment_id,
                     )
                 else:
-                    appointment = await db.scalar(
-                        select(Appointment)
-                        .options(selectinload(Appointment.student))
-                        .where(Appointment.id == appointment_id)
+                    await _deliver_booking_event(
+                        db,
+                        event_key=event_key,
+                        event_type=event_type,
+                        appointment_id=appointment_id,
+                        payload=event_payload,
                     )
-                    if appointment is None:
-                        raise ValueError("Booking no longer exists")
-                    instructor = await db.get(Instructor, appointment.instructor_id)
-                    coach_user = await db.get(User, instructor.user_id) if instructor else None
-                    admin_user = await db.get(User, appointment.created_by)
-                    recipients = list(
-                        dict.fromkeys(
-                            address
-                            for address in (
-                                coach_user.email if coach_user else None,
-                                admin_user.email if admin_user else None,
-                                appointment.student.email if appointment.student else None,
-                            )
-                            if address
-                        )
-                    )
-                    zone_name = (
-                        appointment.student.timezone
-                        if appointment.student
-                        else (instructor.timezone if instructor else "UTC")
-                    )
-                    event_start = (
-                        datetime.fromisoformat(event_payload["starts_at"])
-                        if event_payload.get("starts_at")
-                        else appointment.starts_at
-                    )
-                    event_end = (
-                        datetime.fromisoformat(event_payload["ends_at"])
-                        if event_payload.get("ends_at")
-                        else appointment.ends_at
-                    )
-                    start = event_start.astimezone(ZoneInfo(zone_name))
-                    end = event_end.astimezone(ZoneInfo(zone_name))
-                    coach_start = (
-                        event_start.astimezone(ZoneInfo(instructor.timezone))
-                        if instructor
-                        else event_start
-                    )
-                    coach_end = (
-                        event_end.astimezone(ZoneInfo(instructor.timezone))
-                        if instructor
-                        else event_end
-                    )
-                    event_label = {
-                        "booking.created": "booked",
-                        "booking.rescheduled": "rescheduled",
-                        "booking.cancelled": "cancelled",
-                    }.get(event_type)
-                    if event_label is None:
-                        raise ValueError(f"Unsupported notification event: {event_type}")
-                    subject = f"Chess demo class {event_label}"
-                    for address in recipients:
-                        record_query = select(NotificationEvent).where(
-                            NotificationEvent.appointment_id == appointment.id,
-                            NotificationEvent.event_key == event_key,
-                            NotificationEvent.recipient == address,
-                        )
-                        record = await db.scalar(record_query)
-                        if record and record.delivery_status == "provider_accepted":
-                            continue
-                        if record is None:
-                            record = NotificationEvent(
-                                appointment_id=appointment.id,
-                                event_type=event_type,
-                                event_key=event_key,
-                                recipient=address,
-                                delivery_status="queued",
-                                attempt_count=0,
-                            )
-                            db.add(record)
-                            await db.flush()
-                        record.delivery_status = "attempting"
-                        record.attempt_count += 1
-                        record.last_error = None
-                        await db.commit()
-
-                        message = build_message(
-                            address,
-                            subject,
-                            _booking_notification_body(
-                                event_label=event_label,
-                                student_name=appointment.student.name
-                                if appointment.student
-                                else "Deleted student",
-                                parent_name=(appointment.student.parent_name or "Not provided")
-                                if appointment.student
-                                else "Not provided",
-                                contact_email=appointment.student.email
-                                if appointment.student
-                                else "Removed",
-                                coach_name=instructor.display_name if instructor else "Coach",
-                                student_local_time=f"{start:%A, %B %d, %Y at %I:%M %p %Z} – {end:%I:%M %p %Z}",
-                                coach_local_time=f"{coach_start:%A, %B %d, %Y at %I:%M %p %Z} – {coach_end:%I:%M %p %Z}",
-                                meeting_url=appointment.meeting_url or "Not set",
-                                reason=event_payload.get("reason"),
-                                booking_reference=str(appointment.id),
-                            ),
-                        )
-                        address_digest = hashlib.sha256(
-                            address.strip().lower().encode()
-                        ).hexdigest()[:16]
-                        sender_domain = settings.MAIL_FROM.rpartition("@")[2] or "localhost"
-                        message["Message-ID"] = f"<{event_key}.{address_digest}@{sender_domain}>"
-                        try:
-                            await send_message(message)
-                        except Exception as exc:
-                            await db.rollback()
-                            record = await db.scalar(record_query)
-                            if record:
-                                record.delivery_status = "queued"
-                                record.last_error = type(exc).__name__
-                                await db.commit()
-                            raise
-
-                        record = await db.scalar(record_query)
-                        if record:
-                            record.delivery_status = "provider_accepted"
-                            record.provider_reference = message["Message-ID"]
-                            record.last_error = None
-                            await db.commit()
 
                 event = await db.get(OutboxEvent, event_id)
                 if event:
@@ -644,13 +710,36 @@ async def purge_expired_records(ctx: dict[str, Any]) -> dict[str, int]:
     return removed
 
 
+async def expire_booking_requests(ctx: dict[str, Any]) -> int:
+    """Release slots held by client requests that no admin answered in time."""
+    try:
+        async with AsyncSessionLocal() as db:
+            expired = await bookings.expire_overdue_requests(db)
+    except Exception as exc:
+        record_worker_failure("expire_booking_requests")
+        capture_exception(exc)
+        raise
+    record_worker_success("expire_booking_requests")
+    if expired:
+        logger.info("booking_requests_expired", count=expired)
+    return expired
+
+
 class WorkerSettings:
-    functions: ClassVar[list] = [process_outbox, process_search_outbox, purge_expired_records]
+    functions: ClassVar[list] = [
+        process_outbox,
+        process_search_outbox,
+        purge_expired_records,
+        expire_booking_requests,
+    ]
     on_startup = worker_startup
     on_shutdown = worker_shutdown
     cron_jobs: ClassVar[list] = [
         cron(process_outbox, second={0, 15, 30, 45}, run_at_startup=True),
         cron(process_search_outbox, second=set(range(0, 60, 3)), run_at_startup=True),
+        cron(
+            expire_booking_requests, minute=set(range(0, 60, 5)), second={30}, run_at_startup=True
+        ),
         # Quiet hour for most users; a missed run simply catches up the next day.
         cron(purge_expired_records, hour={3}, minute={17}, second={0}),
     ]

@@ -156,7 +156,18 @@ async def pending_count(
     own_coach_id = await _coach_id_for(db, user)
     if own_coach_id is not None:
         query = query.where(ChangeRequest.instructor_id == own_coach_id)
-    return {"pending": int(await db.scalar(query) or 0)}
+    booking_requests = 0
+    if user.role == UserRole.ADMIN:
+        booking_requests = int(
+            await db.scalar(
+                select(func.count(Appointment.id)).where(
+                    Appointment.status == "requested",
+                    Appointment.hold_expires_at > datetime.now(UTC),
+                )
+            )
+            or 0
+        )
+    return {"pending": int(await db.scalar(query) or 0), "booking_requests": booking_requests}
 
 
 async def _locked_pending(

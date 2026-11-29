@@ -1,7 +1,9 @@
+import secrets
 from datetime import date, datetime, time
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -19,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.schema import conv
 
+from app.core.config import settings
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.users.models import Instructor
 
@@ -69,10 +72,31 @@ class Student(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "students"
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     parent_name: Mapped[str | None] = mapped_column(String(160))
-    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    # Clients may have no email address; a phone number (E.164) is then the way to reach them.
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
     phone: Mapped[str | None] = mapped_column(String(40))
+    whatsapp: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
     timezone: Mapped[str] = mapped_column(String(80), nullable=False)
     country_code: Mapped[str | None] = mapped_column(String(2))
+    __table_args__ = (
+        CheckConstraint("email is not null or phone is not null", name=conv("ck_students_contact")),
+    )
+
+
+# Statuses that occupy a coach's time. A client's booking request holds its slot until an
+# admin confirms or declines it, or the hold expires.
+BLOCKING_STATUSES = ("confirmed", "requested")
+APPOINTMENT_STATUSES = ("requested", "confirmed", "declined", "expired", "cancelled", "completed")
+
+# No 0/O/1/I, so a reference reads clearly over the phone. 32^6 ≈ 10^9 combinations.
+REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def new_booking_reference() -> str:
+    code = "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(6))
+    return f"{settings.BOOKING_REFERENCE_PREFIX}-{code}"
 
 
 class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -92,6 +116,13 @@ class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     notes: Mapped[str | None] = mapped_column(Text)
     cancellation_reason: Mapped[str | None] = mapped_column(String(1000))
     reschedule_reason: Mapped[str | None] = mapped_column(String(1000))
+    decline_reason: Mapped[str | None] = mapped_column(String(1000))
+    # Human-friendly code (e.g. TCA-4F7K) a client can quote on the phone. Not a secret.
+    reference: Mapped[str] = mapped_column(
+        String(12), nullable=False, unique=True, default=new_booking_reference
+    )
+    # Only for status 'requested': when the held slot is released automatically.
+    hold_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
     student: Mapped[Student | None] = relationship()
     instructor: Mapped["Instructor"] = relationship()
@@ -102,8 +133,12 @@ class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             name=conv("ck_appointment_occupied_bounds"),
         ),
         CheckConstraint(
-            "status in ('confirmed', 'cancelled', 'completed')",
+            "status in ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'completed')",
             name=conv("ck_appointment_status"),
+        ),
+        CheckConstraint(
+            "(status = 'requested') = (hold_expires_at is not null)",
+            name=conv("ck_appointment_request_hold"),
         ),
         UniqueConstraint("created_by", "idempotency_key", name="uq_appointments_idempotency_key"),
         Index(
@@ -113,7 +148,26 @@ class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             postgresql_where=text("created_by IS NULL"),
         ),
         Index("ix_appointments_instructor_starts", "instructor_id", "starts_at"),
+        Index(
+            "ix_appointments_request_hold",
+            "hold_expires_at",
+            postgresql_where=text("status = 'requested'"),
+        ),
     )
+
+
+class BookingAccessToken(Base, UUIDPrimaryKeyMixin):
+    """Hashed secret behind a client's private booking-status link (no account needed)."""
+
+    __tablename__ = "booking_access_tokens"
+    appointment_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class OutboxEvent(Base, UUIDPrimaryKeyMixin):
@@ -209,6 +263,10 @@ class NotificationEvent(Base, UUIDPrimaryKeyMixin):
     )
     event_type: Mapped[str] = mapped_column(String(60), nullable=False)
     event_key: Mapped[str] = mapped_column(String(36), nullable=False)
+    # 'email' recipients are addresses; 'push' recipients are "push:<subscription id>".
+    channel: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="email", server_default="email"
+    )
     recipient: Mapped[str] = mapped_column(String(320), nullable=False)
     delivery_status: Mapped[str] = mapped_column(String(30), nullable=False, default="queued")
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -228,6 +286,9 @@ class NotificationEvent(Base, UUIDPrimaryKeyMixin):
         CheckConstraint(
             "num_nonnulls(appointment_id, change_request_id, user_id) = 1",
             name=conv("ck_notification_events_subject"),
+        ),
+        CheckConstraint(
+            "channel in ('email', 'push')", name=conv("ck_notification_events_channel")
         ),
     )
 

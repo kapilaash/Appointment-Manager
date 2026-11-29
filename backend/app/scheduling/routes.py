@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from redis.exceptions import RedisError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -18,19 +18,28 @@ from sqlalchemy.orm import selectinload
 from app.auth.dependencies import get_current_user, require_admin
 from app.auth.session_store import get_redis_client
 from app.availability.engine import Interval, actual_windows, generate_slots, merge, subtract
+from app.core.config import settings
 from app.db.session import get_db_session
+from app.notifications import booking_texts as booking_events
+from app.notifications.models import PushSubscription
+from app.notifications.push import push_enabled
+from app.scheduling import bookings
 from app.scheduling import change_requests as cr
+from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import (
+    APPOINTMENT_STATUSES,
+    BLOCKING_STATUSES,
     AcademySetting,
     Appointment,
     AvailabilityException,
     AvailabilityRule,
+    BookingAccessToken,
     ChangeRequest,
     NotificationEvent,
     OutboxEvent,
     Student,
 )
-from app.search.meili import SEARCH_EVENT_TYPE, SearchUnavailable
+from app.search.meili import SearchUnavailable
 from app.search.meili import search_appointments as search_appointment_documents
 from app.users.models import Instructor, User, UserRole
 
@@ -100,10 +109,30 @@ class ProfileIn(BaseModel):
 class StudentIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     parent_name: str | None = Field(default=None, max_length=160)
-    email: EmailStr
+    # A client can be reached by phone/WhatsApp, email, or both; at least one is needed.
+    email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=40)
+    whatsapp: bool = True
     country_code: str = Field(pattern=r"^[A-Z]{2}$")
     timezone: str = "UTC"
+
+    @model_validator(mode="after")
+    def reachable(self) -> "StudentIn":
+        if self.phone is not None and self.phone.strip():
+            try:
+                self.phone = bookings.normalize_phone(self.phone, self.country_code)
+            except ValueError as exc:
+                raise ValueError(str(exc)) from exc
+        else:
+            self.phone = None
+        if self.email is None and self.phone is None:
+            raise ValueError("Add a phone number or an email address so the academy can reach you")
+        return self
+
+
+class PublicStudentIn(StudentIn):
+    # Clients are confirmed by WhatsApp or a call, so the public form needs a phone number.
+    phone: str = Field(min_length=6, max_length=40)
 
 
 class BookingIn(BaseModel):
@@ -121,6 +150,7 @@ class BookingIn(BaseModel):
 
 
 class PublicBookingIn(BookingIn):
+    student: PublicStudentIn
     # Honeypot field for unsophisticated form bots; it is hidden from people.
     website: str = Field(default="", max_length=200)
 
@@ -184,20 +214,22 @@ class AcademySettingsIn(BaseModel):
     slot_interval_minutes: int = Field(ge=5, le=180)
     buffer_before_minutes: int = Field(ge=0, le=120)
     buffer_after_minutes: int = Field(ge=0, le=120)
+    # Optional so older clients that only send the four fields above keep working.
+    request_hold_hours: int | None = Field(default=None, ge=1, le=168)
+    academy_contact_phone: str | None = Field(default=None, max_length=40)
+    whatsapp_confirm_template: str | None = Field(default=None, min_length=10, max_length=500)
+    whatsapp_decline_template: str | None = Field(default=None, min_length=10, max_length=500)
+
+    @field_validator("academy_contact_phone")
+    @classmethod
+    def valid_contact_phone(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return "" if value is not None else None
+        return bookings.normalize_phone(value, None)
 
 
-DEFAULT_SETTINGS = {
-    "demo_duration_minutes": 60,
-    "slot_interval_minutes": 30,
-    "buffer_before_minutes": 0,
-    "buffer_after_minutes": 0,
-}
-
-
-async def _academy_settings(db: AsyncSession) -> dict[str, int]:
-    rows = (await db.scalars(select(AcademySetting))).all()
-    values = {row.key: row.value for row in rows}
-    return {key: int(values.get(key, value)) for key, value in DEFAULT_SETTINGS.items()}
+async def _academy_settings(db: AsyncSession) -> dict[str, Any]:
+    return await load_academy_settings(db)
 
 
 async def _instructor(db: AsyncSession, user: User, instructor_id: UUID) -> Instructor:
@@ -210,16 +242,7 @@ async def _instructor(db: AsyncSession, user: User, instructor_id: UUID) -> Inst
     return instructor
 
 
-def _queue_appointment_search_sync(db: AsyncSession, appointment_id: UUID) -> None:
-    db.add(
-        OutboxEvent(
-            event_type=SEARCH_EVENT_TYPE,
-            aggregate_id=appointment_id,
-            payload={"appointment_id": str(appointment_id)},
-            processing_status="pending",
-            attempt_count=0,
-        )
-    )
+_queue_appointment_search_sync = bookings.queue_search_sync
 
 
 async def _queue_coach_search_sync(db: AsyncSession, instructor_id: UUID) -> None:
@@ -269,7 +292,7 @@ async def _slots(
             await db.scalars(
                 select(Appointment).where(
                     Appointment.instructor_id == coach.id,
-                    Appointment.status == "confirmed",
+                    Appointment.status.in_(BLOCKING_STATUSES),
                     Appointment.occupied_from < until_utc,
                     Appointment.occupied_until > from_utc,
                     *([Appointment.id != exclude_appointment_id] if exclude_appointment_id else []),
@@ -358,7 +381,7 @@ async def apply_weekly_rules(db: AsyncSession, coach: Instructor, rules: list[Ru
         await db.scalars(
             select(Appointment).where(
                 Appointment.instructor_id == coach.id,
-                Appointment.status == "confirmed",
+                Appointment.status.in_(BLOCKING_STATUSES),
                 Appointment.ends_at >= now,
             )
         )
@@ -424,7 +447,7 @@ async def apply_exception_add(
             await db.scalars(
                 select(Appointment).where(
                     Appointment.instructor_id == coach.id,
-                    Appointment.status == "confirmed",
+                    Appointment.status.in_(BLOCKING_STATUSES),
                     Appointment.occupied_from < block_end,
                     Appointment.occupied_until > block_start,
                 )
@@ -470,6 +493,11 @@ async def apply_timezone_change(
 
 async def apply_cancel(db: AsyncSession, appointment: Appointment, reason: str) -> None:
     if appointment.status == "cancelled":
+        return
+    if appointment.status == "requested":
+        # Cancelling a request that was never confirmed is declining it.
+        bookings.decline_request(db, appointment, reason)
+        await _supersede_pending(db, ChangeRequest.appointment_id == appointment.id)
         return
     if appointment.status != "confirmed":
         raise HTTPException(409, "This appointment can no longer be cancelled")
@@ -614,7 +642,7 @@ async def get_profile(
 @router.get("/settings")
 async def scheduling_settings(
     _: User = Depends(require_admin), db: AsyncSession = Depends(get_db_session)
-) -> dict[str, int]:
+) -> dict[str, Any]:
     return await _academy_settings(db)
 
 
@@ -623,15 +651,15 @@ async def update_scheduling_settings(
     data: AcademySettingsIn,
     _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
-) -> dict[str, int]:
-    for key, value in data.model_dump().items():
+) -> dict[str, Any]:
+    for key, value in data.model_dump(exclude_none=True).items():
         setting = await db.get(AcademySetting, key)
         if setting is None:
             db.add(AcademySetting(key=key, value=str(value)))
         else:
             setting.value = str(value)
     await db.commit()
-    return data.model_dump()
+    return await _academy_settings(db)
 
 
 @router.get("/integrations")
@@ -770,10 +798,16 @@ async def public_booking_instructors(
 @router.get("/public/booking-settings")
 async def public_booking_settings(
     request: Request, db: AsyncSession = Depends(get_db_session)
-) -> dict[str, int]:
+) -> dict[str, Any]:
     await _enforce_public_rate_limit(request, scope="settings", limit=120, window_seconds=60)
     config = await _academy_settings(db)
-    return {"demo_duration_minutes": config["demo_duration_minutes"]}
+    return {
+        "demo_duration_minutes": config["demo_duration_minutes"],
+        "request_hold_hours": config["request_hold_hours"],
+        "academy_contact_phone": config["academy_contact_phone"] or None,
+        "email_enabled": settings.EMAIL_ENABLED,
+        "push_public_key": settings.VAPID_PUBLIC_KEY if push_enabled() else None,
+    }
 
 
 @router.get("/public/instructors/{instructor_id}/available-slots")
@@ -1064,6 +1098,9 @@ async def _appointment_out(db: AsyncSession, appointment: Appointment) -> dict:
         "starts_at": appointment.starts_at,
         "ends_at": appointment.ends_at,
         "status": appointment.status,
+        "reference": appointment.reference,
+        "hold_expires_at": appointment.hold_expires_at,
+        "decline_reason": appointment.decline_reason,
         "meeting_provider": "manual",
         "meeting_url": appointment.meeting_url,
         "cancellation_reason": appointment.cancellation_reason,
@@ -1075,6 +1112,7 @@ async def _appointment_out(db: AsyncSession, appointment: Appointment) -> dict:
             "parent_name": student.parent_name,
             "email": student.email,
             "phone": student.phone,
+            "whatsapp": student.whatsapp,
             "country_code": student.country_code,
             "timezone": student.timezone,
         }
@@ -1085,8 +1123,17 @@ async def _appointment_out(db: AsyncSession, appointment: Appointment) -> dict:
 
 
 async def _create_booking(
-    data: BookingIn, idempotency_key: str, creator_id: UUID | None, db: AsyncSession
-) -> dict:
+    data: BookingIn,
+    idempotency_key: str,
+    creator_id: UUID | None,
+    db: AsyncSession,
+    *,
+    as_request: bool = False,
+) -> tuple[dict, str | None]:
+    """Create a booking; with as_request, a client request that holds the slot for an admin.
+
+    Returns the booking and, for a new request, the raw status-link token (shown once).
+    """
     owner_filter = (
         Appointment.created_by == creator_id
         if creator_id is not None
@@ -1101,7 +1148,7 @@ async def _create_booking(
             .options(selectinload(Appointment.student))
             .where(Appointment.id == existing.id)
         )
-        return await _appointment_out(db, with_student or existing)
+        return await _appointment_out(db, with_student or existing), None
     coach = await db.scalar(
         select(Instructor)
         .join(User, User.id == Instructor.user_id)
@@ -1123,12 +1170,19 @@ async def _create_booking(
         ZoneInfo(data.student.timezone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(422, "Invalid student time zone") from exc
-    student = Student(
-        **{**data.student.model_dump(), "email": str(data.student.email).strip().lower()}
+    student_fields = data.student.model_dump()
+    student_fields["email"] = (
+        str(data.student.email).strip().lower() if data.student.email else None
     )
+    student = Student(**student_fields)
     db.add(student)
     await db.flush()
     ends = start + timedelta(minutes=data.duration_minutes)
+    hold_until = None
+    if as_request:
+        hold_hours = (await _academy_settings(db))["request_hold_hours"]
+        # Never hold past the class itself.
+        hold_until = min(datetime.now(UTC) + timedelta(hours=hold_hours), start)
     appointment = Appointment(
         instructor_id=coach.id,
         student_id=student.id,
@@ -1137,7 +1191,8 @@ async def _create_booking(
         ends_at=ends,
         occupied_from=start,
         occupied_until=ends,
-        status="confirmed",
+        status="requested" if as_request else "confirmed",
+        hold_expires_at=hold_until,
         notes=data.notes,
         meeting_url=data.meeting_url
         if "meeting_url" in data.model_fields_set
@@ -1146,15 +1201,9 @@ async def _create_booking(
     )
     db.add(appointment)
     await db.flush()
-    _queue_appointment_search_sync(db, appointment.id)
-    db.add(
-        OutboxEvent(
-            event_type="booking.created",
-            aggregate_id=appointment.id,
-            payload={"appointment_id": str(appointment.id)},
-            processing_status="pending",
-            attempt_count=0,
-        )
+    status_token = await bookings.issue_status_link(db, appointment) if as_request else None
+    bookings.queue_booking_event(
+        db, booking_events.REQUESTED if as_request else booking_events.CREATED, appointment
     )
     try:
         await db.commit()
@@ -1166,9 +1215,9 @@ async def _create_booking(
             .where(owner_filter, Appointment.idempotency_key == idempotency_key)
         )
         if existing:
-            return await _appointment_out(db, existing)
+            return await _appointment_out(db, existing), None
         raise HTTPException(409, "This coach's slot was just booked. Choose another time.") from exc
-    return await _appointment_out(db, appointment)
+    return await _appointment_out(db, appointment), status_token
 
 
 @router.post("/appointments", status_code=201)
@@ -1178,7 +1227,8 @@ async def book_demo(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
-    return await _create_booking(data, idempotency_key, admin.id, db)
+    booking, _ = await _create_booking(data, idempotency_key, admin.id, db)
+    return booking
 
 
 @router.post("/public/appointments", status_code=201)
@@ -1193,14 +1243,19 @@ async def public_book_demo(
         raise HTTPException(400, "Unable to process this booking request")
     if data.meeting_url is not None:
         raise HTTPException(422, "Meeting links are managed by the academy")
-    result = await _create_booking(data, idempotency_key, None, db)
+    result, status_token = await _create_booking(data, idempotency_key, None, db, as_request=True)
     # The public client only needs a receipt. Do not echo student contact data or
-    # internal appointment fields from this unauthenticated endpoint.
+    # internal appointment fields from this unauthenticated endpoint. The status-link token
+    # is returned once, on the request that created the booking; a retried request with the
+    # same Idempotency-Key gets the receipt without it.
     return {
         "id": result["id"],
+        "reference": result["reference"],
         "starts_at": result["starts_at"],
         "ends_at": result["ends_at"],
         "status": result["status"],
+        "hold_expires_at": result["hold_expires_at"],
+        "status_token": status_token,
     }
 
 
@@ -1235,7 +1290,7 @@ async def list_appointments(
     elif instructor_id is not None:
         query = query.where(Appointment.instructor_id == instructor_id)
     if status:
-        if status not in {"confirmed", "cancelled", "completed"}:
+        if status not in APPOINTMENT_STATUSES:
             raise HTTPException(422, "Invalid appointment status")
         query = query.where(Appointment.status == status)
     if start is not None and end is not None:
@@ -1272,7 +1327,7 @@ async def search_appointments_route(
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
     query = data.query.strip()
-    if data.status not in (None, "", "confirmed", "cancelled", "completed"):
+    if data.status not in (None, "", *APPOINTMENT_STATUSES):
         raise HTTPException(422, "Invalid appointment status")
     if len(query) < 2:
         return {"items": [], "estimated_total_hits": 0}
@@ -1517,7 +1572,7 @@ async def delete_student_data(
     upcoming = await db.scalar(
         select(func.count(Appointment.id)).where(
             Appointment.student_id == student.id,
-            Appointment.status == "confirmed",
+            Appointment.status.in_(BLOCKING_STATUSES),
             Appointment.ends_at > now,
         )
     )
@@ -1535,6 +1590,13 @@ async def delete_student_data(
                 NotificationEvent.appointment_id.in_(appointment_ids),
                 NotificationEvent.recipient == student.email,
             )
+        )
+        # The client's status links and followed devices identify them too.
+        await db.execute(
+            delete(BookingAccessToken).where(BookingAccessToken.appointment_id.in_(appointment_ids))
+        )
+        await db.execute(
+            delete(PushSubscription).where(PushSubscription.appointment_id.in_(appointment_ids))
         )
         appointments = (
             await db.scalars(select(Appointment).where(Appointment.id.in_(appointment_ids)))
@@ -1642,7 +1704,7 @@ async def availability_overview(
             .options(selectinload(Appointment.student))
             .where(
                 Appointment.instructor_id.in_(coach_ids),
-                Appointment.status == "confirmed",
+                Appointment.status.in_(BLOCKING_STATUSES),
                 Appointment.occupied_from < view_end,
                 Appointment.occupied_until > view_start,
             )

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 # Register every model on Base.metadata so create_all builds the full schema.
 from app.auth import models as _auth_models  # noqa: F401
 from app.db.base import Base
+from app.notifications import models as _notification_models  # noqa: F401
 from app.scheduling import models as _scheduling_models  # noqa: F401
 from app.users import models as _user_models  # noqa: F401
 
@@ -42,7 +43,7 @@ def database_url() -> str:
             EXCLUDE USING gist (
                 instructor_id WITH =,
                 tstzrange(occupied_from, occupied_until, '[)') WITH &&
-            ) WHERE (status = 'confirmed')
+            ) WHERE (status IN ('confirmed', 'requested'))
         """)
         )
     yield url

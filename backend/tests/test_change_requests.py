@@ -386,7 +386,10 @@ async def test_coaches_only_see_and_withdraw_their_own_requests(world, client) -
     request_id = (
         await client.put(f"/api/v1/instructors/{world.coach.id}/availability", json=NEW_RULES)
     ).json()["request_id"]
-    assert (await client.get("/api/v1/change-requests/pending-count")).json() == {"pending": 1}
+    assert (await client.get("/api/v1/change-requests/pending-count")).json() == {
+        "pending": 1,
+        "booking_requests": 0,
+    }
 
     act_as(world, world.other_user)
     assert (await client.get("/api/v1/change-requests")).json()["items"] == []
@@ -482,11 +485,11 @@ async def test_dashboard_counts_today_in_the_viewers_time_zone(world, client) ->
     assert (
         await client.get("/api/v1/dashboard/summary", params={"timezone": "Not/AZone"})
     ).status_code == 422
-    # A demo at 23:30 UTC today is "tomorrow" in Kiritimati (UTC+14) and "today" in UTC.
+    # Pick a time that is "today" in UTC but not "today" in Kiritimati (UTC+14). Before 10:00
+    # UTC Kiritimati shares the UTC date, so 23:30 UTC is its tomorrow; from 10:00 it is a
+    # day ahead, so 00:30 UTC is its yesterday.
     now = datetime.now(UTC)
-    late = datetime.combine(now.date(), time(23, 30), UTC)
-    if late <= now:
-        pytest.skip("Too close to UTC midnight to place a demo later today")
+    late = datetime.combine(now.date(), time(23, 30) if now.hour < 10 else time(0, 30), UTC)
     async with world.sessions() as db:
         db.add(
             Appointment(

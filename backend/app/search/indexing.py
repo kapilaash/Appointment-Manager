@@ -21,7 +21,7 @@ def appointment_document(
         "instructor_name": instructor.display_name,
         "student_name": student.name if student else "",
         "parent_name": (student.parent_name or "") if student else "",
-        "student_email": student.email if student else "",
+        "student_email": (student.email or "") if student else "",
         "status": appointment.status,
     }
 

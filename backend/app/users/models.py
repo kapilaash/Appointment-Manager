@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.schema import conv
@@ -39,6 +39,10 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     mfa_recovery_code_hashes: Mapped[list[str] | None] = mapped_column(JSONB)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Which notification types this person wants (missing keys mean "on"); see app/notifications.
+    notification_prefs: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     @property
     def mfa_enabled(self) -> bool:

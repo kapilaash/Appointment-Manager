@@ -47,6 +47,18 @@ class Settings(BaseSettings):
     SMTP_USE_SSL: bool = False
     MAIL_FROM: str = "academy@chessplatform.com"
     MAIL_FROM_NAME: str = "Thirumal Chess Academy"
+    # Off = no email at all: staff are alerted in the app (bell + push) and admins contact
+    # clients by WhatsApp or phone. Everything works either way.
+    EMAIL_ENABLED: bool = True
+
+    # Web Push (free, via the browsers' push services). Generate a pair with
+    # `python -m app.cli generate-vapid-keys`; empty keys switch push off.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    # Contact URL for push services; the site address is fine, no email needed.
+    VAPID_SUBJECT: str = ""
+    # Prefix of human booking references such as TCA-4F7K2M.
+    BOOKING_REFERENCE_PREFIX: str = Field(default="TCA", pattern=r"^[A-Z]{2,4}$")
 
     MEILISEARCH_URL: str = "http://localhost:7700"
     MEILISEARCH_API_KEY: str = "local-development-only-change-before-deploying"
@@ -90,6 +102,12 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Production FRONTEND_URL must match one of the allowed CORS origins"
                 )
+            if self.EMAIL_ENABLED and not (self.SMTP_HOST and self.MAIL_FROM):
+                raise ValueError(
+                    "Set SMTP_HOST and MAIL_FROM, or EMAIL_ENABLED=false to run without email"
+                )
+            if bool(self.VAPID_PUBLIC_KEY) != bool(self.VAPID_PRIVATE_KEY):
+                raise ValueError("Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither")
         return self
 
     model_config = SettingsConfigDict(

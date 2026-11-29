@@ -34,7 +34,7 @@ def postgres_engine():
             EXCLUDE USING gist (
                 instructor_id WITH =,
                 tstzrange(occupied_from, occupied_until, '[)') WITH &&
-            ) WHERE (status = 'confirmed')
+            ) WHERE (status IN ('confirmed', 'requested'))
         """)
         )
     yield engine

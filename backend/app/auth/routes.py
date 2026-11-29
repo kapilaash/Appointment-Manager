@@ -460,7 +460,8 @@ async def request_password_reset(
         return MessageResponse(message=message)
 
     user = await db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
-    if user is None:
+    # Without email, an admin issues reset links instead (the page explains this).
+    if user is None or not settings.EMAIL_ENABLED:
         return MessageResponse(message=message)
 
     now = datetime.now(UTC)

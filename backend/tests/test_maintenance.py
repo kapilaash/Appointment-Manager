@@ -47,7 +47,9 @@ async def test_purge_removes_only_old_technical_records(sessions) -> None:
         )
         await db.commit()
 
-        assert await purge_expired_records(db, now=now) == {"outbox_events": 2, "account_tokens": 1}
+        removed = await purge_expired_records(db, now=now)
+        assert removed["outbox_events"] == 2
+        assert removed["account_tokens"] == 1
         statuses = sorted((await db.scalars(select(OutboxEvent.processing_status))).all())
         assert statuses == ["failed", "pending", "processed"]
         assert (await db.scalars(select(AccountToken.email))).all() == ["b@x.test"]

@@ -24,7 +24,9 @@ dependencies = [
     "jinja2>=3.1.4",
     "cryptography>=42.0.8",
     "click>=8.1.7",
-    "pyotp>=2.9,<3"
+    "pyotp>=2.9,<3",
+    "pywebpush>=2.0,<3",
+    "phonenumbers>=8.13,<10",
 ]
 
 [project.optional-dependencies]

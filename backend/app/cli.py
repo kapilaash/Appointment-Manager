@@ -86,6 +86,18 @@ def reset_password(email, password):
     asyncio.run(_reset())
 
 
+@cli.command("generate-vapid-keys")
+def generate_vapid_keys():
+    """Print a new Web Push key pair for VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY."""
+    from app.notifications.push import generate_vapid_keys as new_keys
+
+    public, private = new_keys()
+    click.echo("Add these to your .env (keep the private key secret; never commit it):")
+    click.echo(f"VAPID_PUBLIC_KEY={public}")
+    click.echo(f"VAPID_PRIVATE_KEY={private}")
+    click.echo("Changing the keys later means every device has to turn notifications on again.")
+
+
 @cli.command("reset-mfa")
 @click.option(
     "--email",

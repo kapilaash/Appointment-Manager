@@ -85,6 +85,10 @@ services:
       MEILISEARCH_API_KEY: ${MEILISEARCH_MASTER_KEY:-local-development-only-change-before-deploying}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-true}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@chessacademy.com}
       FRONTEND_URL: http://localhost:5173
       SECRET_KEY: ${SECRET_KEY:-local-development-only-change-before-deploying}
@@ -132,6 +136,10 @@ services:
       MEILISEARCH_API_KEY: ${MEILISEARCH_MASTER_KEY:-local-development-only-change-before-deploying}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-true}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@chessacademy.com}
       SECRET_KEY: ${SECRET_KEY:-local-development-only-change-before-deploying}
     depends_on:

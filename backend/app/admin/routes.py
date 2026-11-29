@@ -81,6 +81,8 @@ def _is_valid_email(value: str) -> bool:
 
 
 async def _email_account_link(recipient: str, purpose: str, url: str) -> bool:
+    if not settings.EMAIL_ENABLED:
+        return False  # The admin shares the link by WhatsApp instead.
     if purpose == "coach_invitation":
         subject = "Complete your Thirumal Chess Academy coach registration"
         body = (

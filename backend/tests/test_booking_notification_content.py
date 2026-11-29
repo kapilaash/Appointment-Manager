@@ -6,7 +6,7 @@ def test_booking_email_includes_operational_details_without_internal_notes() -> 
         event_label="rescheduled",
         student_name="Student Name",
         parent_name="Parent Name",
-        contact_email="parent@example.com",
+        contact="parent@example.com",
         coach_name="Coach Name",
         student_local_time="Monday, November 23, 2026 at 4:00 PM EST – 5:00 PM EST",
         coach_local_time="Monday, November 23, 2026 at 4:00 PM EST – 5:00 PM EST",
