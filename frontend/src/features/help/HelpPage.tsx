@@ -5,11 +5,27 @@ import { useMeQuery } from '../auth/api';
 
 type GuideStep = { title: string; description: string; to: string; action: string };
 
+const notificationsStep: GuideStep = {
+  title: 'Install the app and turn on notifications',
+  description:
+    'Install the academy app from the account menu (on iPhone: Share → Add to Home Screen). Then turn on notifications in My profile so your phone or computer alerts you. Everything also appears under the bell.',
+  to: '/profile#notifications',
+  action: 'Set up notifications',
+};
+
 const adminSteps: GuideStep[] = [
+  {
+    title: 'Handle client booking requests',
+    description:
+      'Clients who book online send a request that holds the time. Open Approvals → Client bookings, contact the client with one tap (WhatsApp, call or copy a ready message), then confirm or decline. Unanswered requests are released automatically after the hold time set in Settings.',
+    to: '/requests',
+    action: 'Open client bookings',
+  },
+  notificationsStep,
   {
     title: 'Invite your coaching team',
     description:
-      'Create a coach invitation using the email address they will use to sign in. The one-time link expires after 48 hours.',
+      'Create a coach invitation using the email address they will use to sign in. Share the one-time link (it expires after 48 hours) by WhatsApp or email.',
     to: '/coaches',
     action: 'Manage coach accounts',
   },
@@ -23,7 +39,7 @@ const adminSteps: GuideStep[] = [
   {
     title: 'Approve coach requests',
     description:
-      'When a coach changes their hours, time off, extra hours, or time zone, or asks to cancel or reschedule a demo, nothing changes until you approve it. Every admin is emailed; the coach is emailed your decision.',
+      'When a coach changes their hours, time off, extra hours, or time zone, or asks to cancel or reschedule a demo, nothing changes until you approve it. Every admin is notified; the coach is told your decision.',
     to: '/requests',
     action: 'Open approvals',
   },
@@ -36,7 +52,8 @@ const adminSteps: GuideStep[] = [
   },
   {
     title: 'Book a demo class',
-    description: 'Choose an available coach and time, then add the student or parent contact email for updates.',
+    description:
+      'Choose an available coach and time, then add the student’s phone number (and email if they have one). Bookings you make are confirmed straight away.',
     to: '/book',
     action: 'Create a booking',
   },
@@ -50,13 +67,14 @@ const adminSteps: GuideStep[] = [
   {
     title: 'Keep your account secure',
     description:
-      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page; your username is your email address.',
+      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an academy admin for a reset link. Your username is your email address.',
     to: '/profile#security',
     action: 'Open password & security',
   },
 ];
 
 const coachSteps: GuideStep[] = [
+  notificationsStep,
   {
     title: 'Complete your profile',
     description:
@@ -67,7 +85,7 @@ const coachSteps: GuideStep[] = [
   {
     title: 'Set your teaching hours',
     description:
-      'Propose weekly hours, time off, or extra hours. An administrator approves each change before families can book it, and you are emailed the decision.',
+      'Propose weekly hours, time off, or extra hours. An administrator approves each change before families can book it, and you are told the decision.',
     to: '/availability',
     action: 'Manage availability',
   },
@@ -94,7 +112,7 @@ const coachSteps: GuideStep[] = [
   {
     title: 'Keep your account secure',
     description:
-      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page; your username is your email address.',
+      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an academy admin for a reset link. Your username is your email address.',
     to: '/profile#security',
     action: 'Open password & security',
   },

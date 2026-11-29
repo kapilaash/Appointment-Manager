@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { MailCheck } from 'lucide-react';
 import { AuthLayout } from '../../components/layout/AuthLayout';
+import { usePublicBookingSettingsQuery } from '../appointments/api';
 import { useRequestPasswordResetMutation } from './api';
 
 /** Works for admins and coaches; the reply never reveals whether an account exists. */
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [requestReset, result] = useRequestPasswordResetMutation();
+  // Without email, reset links come from an academy admin instead.
+  const emailEnabled = usePublicBookingSettingsQuery().data?.email_enabled !== false;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -20,14 +23,31 @@ export function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Forgot your password?"
-      subtitle="Enter the email address you sign in with. We’ll email you a link to choose a new password."
+      subtitle={
+        emailEnabled
+          ? 'Enter the email address you sign in with. We’ll email you a link to choose a new password.'
+          : 'Ask an academy administrator for a reset link.'
+      }
       footer={
         <a className="font-semibold text-accent-700 underline decoration-accent-300 underline-offset-4" href="/">
           Return to sign in
         </a>
       }
     >
-      {result.isSuccess ? (
+      {!emailEnabled ? (
+        <div className="mt-7 space-y-3 rounded-xl bg-neutral-50 p-4 text-sm leading-6 text-neutral-700">
+          <p>This academy doesn’t send emails. An administrator can create a one-time reset link for you:</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Contact an academy administrator (for example on WhatsApp).</li>
+            <li>They open Coach accounts and choose “Reset password”.</li>
+            <li>Open the link they send you and choose a new password. It works once, for 30 minutes.</li>
+          </ol>
+          <p className="text-xs text-neutral-500">
+            Administrators who are locked out can be helped from the server with the reset-password command in the
+            README.
+          </p>
+        </div>
+      ) : result.isSuccess ? (
         <div
           role="status"
           className="mt-7 flex items-start gap-3 rounded-xl bg-success-50 p-4 text-sm text-success-900"

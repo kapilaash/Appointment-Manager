@@ -98,6 +98,8 @@ export function AvailabilityPage() {
     setLoadedRulesKey(serverRulesKey);
     setLoadedRulesFor(instructorId);
   }
+  // Editing before the saved hours arrive would be overwritten by them, so wait until they have.
+  const editorReady = Boolean(availability.currentData) && loadedRulesFor === instructorId;
   const zoneKey = instructorTimezone ? `${instructorId}|${instructorTimezone}|${instructorCountryCode ?? ''}` : null;
   const [loadedZoneKey, setLoadedZoneKey] = useState<string | null>(null);
   if (zoneKey !== loadedZoneKey) {
@@ -382,62 +384,70 @@ export function AvailabilityPage() {
             </div>
           )}
 
-          <Card className="divide-y divide-neutral-100 overflow-hidden">
-            {weekdays.map((day, index) => (
-              <div key={day} className="grid gap-3 px-5 py-4 sm:grid-cols-[130px_1fr] sm:px-6">
-                <div className="pt-2 text-sm font-medium text-neutral-800">{day}</div>
-                <div className="space-y-2">
-                  {rulesFor(index).map(({ rule, index: ruleIndex }) => (
-                    <div key={ruleIndex} className="flex flex-wrap items-center gap-2">
-                      <input
-                        aria-label={`${day} start`}
-                        type="time"
-                        value={rule.start_local_time.slice(0, 5)}
-                        onChange={(event) => editRule(ruleIndex, 'start_local_time', event.target.value)}
-                        className={inputClass}
-                      />
-                      <span className="text-neutral-500">to</span>
-                      <input
-                        aria-label={`${day} end`}
-                        type="time"
-                        value={rule.end_local_time.slice(0, 5)}
-                        onChange={(event) => editRule(ruleIndex, 'end_local_time', event.target.value)}
-                        className={inputClass}
-                      />
+          {!editorReady ? (
+            <Card className="space-y-3 p-5 sm:p-6" aria-busy="true" aria-label="Loading weekly hours">
+              {weekdays.map((day) => (
+                <div key={day} className="h-10 animate-pulse rounded-lg bg-neutral-100" />
+              ))}
+            </Card>
+          ) : (
+            <Card className="divide-y divide-neutral-100 overflow-hidden">
+              {weekdays.map((day, index) => (
+                <div key={day} className="grid gap-3 px-5 py-4 sm:grid-cols-[130px_1fr] sm:px-6">
+                  <div className="pt-2 text-sm font-medium text-neutral-800">{day}</div>
+                  <div className="space-y-2">
+                    {rulesFor(index).map(({ rule, index: ruleIndex }) => (
+                      <div key={ruleIndex} className="flex flex-wrap items-center gap-2">
+                        <input
+                          aria-label={`${day} start`}
+                          type="time"
+                          value={rule.start_local_time.slice(0, 5)}
+                          onChange={(event) => editRule(ruleIndex, 'start_local_time', event.target.value)}
+                          className={inputClass}
+                        />
+                        <span className="text-neutral-500">to</span>
+                        <input
+                          aria-label={`${day} end`}
+                          type="time"
+                          value={rule.end_local_time.slice(0, 5)}
+                          onChange={(event) => editRule(ruleIndex, 'end_local_time', event.target.value)}
+                          className={inputClass}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeRule(ruleIndex)}
+                          aria-label={`Remove ${day} interval`}
+                          className="rounded-md p-2 text-neutral-500 hover:bg-danger-50 hover:text-danger-700"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                    {!rulesFor(index).length && <p className="py-2 text-sm text-neutral-500">Unavailable</p>}
+                    <div className="flex flex-wrap items-center gap-4">
                       <button
                         type="button"
-                        onClick={() => removeRule(ruleIndex)}
-                        aria-label={`Remove ${day} interval`}
-                        className="rounded-md p-2 text-neutral-500 hover:bg-danger-50 hover:text-danger-700"
+                        onClick={() => addRule(index)}
+                        className="inline-flex items-center gap-1.5 py-1 text-xs font-semibold text-accent-700 hover:text-accent-900"
                       >
-                        <Trash2 size={16} />
+                        <Plus size={14} />
+                        Add hours
                       </button>
+                      {index > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => copyPreviousDay(index)}
+                          className="py-1 text-xs font-medium text-neutral-500 hover:text-neutral-800"
+                        >
+                          Copy previous day
+                        </button>
+                      )}
                     </div>
-                  ))}
-                  {!rulesFor(index).length && <p className="py-2 text-sm text-neutral-500">Unavailable</p>}
-                  <div className="flex flex-wrap items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => addRule(index)}
-                      className="inline-flex items-center gap-1.5 py-1 text-xs font-semibold text-accent-700 hover:text-accent-900"
-                    >
-                      <Plus size={14} />
-                      Add hours
-                    </button>
-                    {index > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => copyPreviousDay(index)}
-                        className="py-1 text-xs font-medium text-neutral-500 hover:text-neutral-800"
-                      >
-                        Copy previous day
-                      </button>
-                    )}
                   </div>
                 </div>
-              </div>
-            ))}
-          </Card>
+              ))}
+            </Card>
+          )}
 
           {weeklyWarning?.warning && (
             <div

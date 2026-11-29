@@ -96,11 +96,12 @@ test('coach requests wait for an admin, who can reject with a note or approve; b
 
     // --- Admin: reject the time off with a note, approve the cancellation. ---
     await admin.getByRole('link', { name: /^Approvals/ }).click();
+    await admin.getByRole('button', { name: /^Coach changes/ }).click();
     const timeOff = admin.getByRole('article', { name: `Time off or extra hours from ${coachName}` });
     await timeOff.getByRole('button', { name: 'Reject' }).click();
     await admin.getByLabel('Note for the coach').fill('A family is already booked that afternoon');
     await admin.getByRole('button', { name: 'Reject request' }).click();
-    await expect(admin.getByText(`Not approved. ${coachName} has been emailed your note.`)).toBeVisible();
+    await expect(admin.getByText(`Not approved. ${coachName} has been sent your note.`)).toBeVisible();
     await expect(timeOff).toHaveCount(0);
 
     const cancellation = admin.getByRole('article', { name: `Demo cancellation from ${coachName}` });

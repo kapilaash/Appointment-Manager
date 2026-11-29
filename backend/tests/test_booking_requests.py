@@ -4,6 +4,7 @@ Runs the real routes and worker delivery against PostgreSQL (skipped without
 TEST_DATABASE_URL). Push services and SMTP are replaced by in-memory fakes.
 """
 
+import itertools
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta
 from types import SimpleNamespace
@@ -35,6 +36,12 @@ from app.users.models import Instructor, User, UserRole
 from app.workers import main as worker
 
 ENDPOINT = "https://push.example.com/send/"
+_phones = itertools.count(1)
+
+
+def new_phone() -> str:
+    """A different valid Indian mobile number for each booking (local format, as a parent types it)."""
+    return f"098{next(_phones):08d}"
 
 
 class AllowAll:
@@ -151,7 +158,7 @@ def booking_body(world, starts: datetime, **student) -> dict:
             "name": "Priya Sharma",
             "country_code": "IN",
             "timezone": "Asia/Kolkata",
-            "phone": "098765 43210",
+            "phone": new_phone(),
             **student,
         },
     }
@@ -200,7 +207,7 @@ async def test_public_booking_is_a_request_that_holds_the_slot(world, client) ->
         stored = await db.get(
             Appointment, receipt["id"], options=[selectinload(Appointment.student)]
         )
-        assert stored.student.phone == "+919876543210"  # normalised to E.164
+        assert stored.student.phone.startswith("+9198")  # normalised to E.164
         assert stored.student.email is None
 
     # The held slot is no longer offered, and a second request for it is refused.
@@ -238,7 +245,7 @@ async def test_status_link_shows_progress_and_rejects_wrong_tokens(world, client
     assert body["status"] == "requested"
     assert body["reference"] == receipt["reference"]
     assert body["coach_name"] == "Coach Asha"
-    assert "98765" not in str(body)  # the client's own number is never shown back
+    assert "+9198" not in str(body)  # the client's own number is never shown back
 
     wrong = await client.get(
         "/api/v1/public/bookings/status", headers={"X-Booking-Token": "x" * 43}
@@ -435,3 +442,13 @@ def test_phone_numbers_are_normalised_or_rejected() -> None:
     assert bookings.normalize_phone("+44 20 7946 0958", None) == "+442079460958"
     with pytest.raises(ValueError):
         bookings.normalize_phone("12345", "IN")
+
+
+async def test_one_phone_number_can_have_only_a_few_requests_waiting(world, client) -> None:
+    phone = new_phone()
+    for day in (20, 21, 22):
+        assert (await book(client, world, next_slot(day), phone=phone)).status_code == 201
+    too_many = await book(client, world, next_slot(23), phone=phone)
+    assert too_many.status_code == 429
+    assert "already have requests waiting" in too_many.json()["detail"]
+    assert (await book(client, world, next_slot(23))).status_code == 201  # other families are fine

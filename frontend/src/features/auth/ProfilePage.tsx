@@ -4,6 +4,7 @@ import { useGetProfileQuery, useUpdateProfileMutation } from './profileApi';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
+import { NotificationSettings } from '../notifications/NotificationSettings';
 import { SecuritySettings } from './SecuritySettings';
 
 export function ProfilePage() {
@@ -131,6 +132,7 @@ export function ProfilePage() {
           </form>
         )}
       </Card>
+      <NotificationSettings isAdmin={profile.data?.role === 'admin'} />
       <SecuritySettings />
     </div>
   );

@@ -153,6 +153,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
 
   await signIn(adminPage, adminEmail, adminPassword);
   await adminPage.getByRole('link', { name: /^Approvals/ }).click();
+  await adminPage.getByRole('button', { name: /^Coach changes/ }).click();
   const weeklyRequest = adminPage.getByRole('article', { name: `Weekly availability change from ${instructorName}` });
   await expect(weeklyRequest).toBeVisible({ timeout: 30_000 });
   // Regression check: every one of the coach's 7 quick "Add hours" clicks reached the request.
@@ -190,7 +191,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
     .click();
   await adminPage.getByRole('button', { name: 'Continue' }).click();
   await adminPage.getByLabel('Student name').fill(studentName);
-  await adminPage.getByLabel('Contact email').fill(studentEmail);
+  await adminPage.getByLabel('Email', { exact: true }).fill(studentEmail);
   await adminPage.getByLabel("Student's country").selectOption('US');
   await adminPage.getByLabel('Student time zone').selectOption('America/Los_Angeles');
   await adminPage.getByRole('button', { name: 'Review booking' }).click();

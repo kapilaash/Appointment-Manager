@@ -17,6 +17,9 @@ const BookingPage = lazy(() =>
 const PublicBookingPage = lazy(() =>
   import('../../features/appointments/PublicBookingPage').then((module) => ({ default: module.PublicBookingPage })),
 );
+const BookingStatusPage = lazy(() =>
+  import('../../features/appointments/BookingStatusPage').then((module) => ({ default: module.BookingStatusPage })),
+);
 const CalendarPage = lazy(() =>
   import('../../features/appointments/CalendarPage').then((module) => ({ default: module.CalendarPage })),
 );
@@ -131,6 +134,15 @@ export const router = createBrowserRouter([
     element: (
       <RouteBoundary>
         <PublicBookingPage />
+      </RouteBoundary>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/booking-status',
+    element: (
+      <RouteBoundary>
+        <BookingStatusPage />
       </RouteBoundary>
     ),
     errorElement: <RouteErrorPage />,

@@ -130,6 +130,10 @@ class StudentIn(BaseModel):
         return self
 
 
+# A family may book for a few children, but not flood the queue.
+MAX_WAITING_REQUESTS_PER_PHONE = 3
+
+
 class PublicStudentIn(StudentIn):
     # Clients are confirmed by WhatsApp or a call, so the public form needs a phone number.
     phone: str = Field(min_length=6, max_length=40)
@@ -1238,11 +1242,33 @@ async def public_book_demo(
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
-    await _enforce_public_rate_limit(request, scope="create", limit=5, window_seconds=3600)
+    # Many families share one public IP (mobile carriers, schools), so the per-address limit is
+    # generous; the real cap is per phone number, below.
+    await _enforce_public_rate_limit(
+        request,
+        scope="create",
+        limit=settings.PUBLIC_BOOKINGS_PER_IP_PER_HOUR,
+        window_seconds=3600,
+    )
     if data.website.strip():
         raise HTTPException(400, "Unable to process this booking request")
     if data.meeting_url is not None:
         raise HTTPException(422, "Meeting links are managed by the academy")
+    waiting = await db.scalar(
+        select(func.count(Appointment.id))
+        .join(Student, Student.id == Appointment.student_id)
+        .where(
+            Student.phone == data.student.phone,
+            Appointment.status == "requested",
+            Appointment.hold_expires_at > datetime.now(UTC),
+        )
+    )
+    if (waiting or 0) >= MAX_WAITING_REQUESTS_PER_PHONE:
+        raise HTTPException(
+            429,
+            "You already have requests waiting for the academy. "
+            "They'll contact you soon; please wait before sending more.",
+        )
     result, status_token = await _create_booking(data, idempotency_key, None, db, as_request=True)
     # The public client only needs a receipt. Do not echo student contact data or
     # internal appointment fields from this unauthenticated endpoint. The status-link token

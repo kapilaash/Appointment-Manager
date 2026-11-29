@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Copy, KeyRound, UserPlus, UserX } from 'lucide-react';
+import { Copy, KeyRound, MessageCircle, UserPlus, UserX } from 'lucide-react';
+import { whatsappShareLink } from '../../lib/whatsapp';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import {
@@ -167,12 +168,23 @@ export function CoachAdminPage() {
               <Copy size={15} />
               Copy link
             </button>
+            <a
+              href={whatsappShareLink(
+                `Hello! Here is your link to set up your Thirumal Chess Academy coach account (it works once and expires in 48 hours): ${inviteLink}`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-success-200 bg-success-50 px-3 py-2 text-sm font-medium text-success-800"
+            >
+              <MessageCircle size={15} aria-hidden="true" />
+              Share on WhatsApp
+            </a>
           </div>
         )}
         <p className="mt-3 text-xs leading-5 text-neutral-500">
           {inviteEmailSent
             ? 'This registration link was emailed, expires after 48 hours, and works once. You can also copy and share it privately.'
-            : 'This registration link expires after 48 hours and works once. Email delivery failed, so copy and share it privately.'}
+            : 'This registration link expires after 48 hours and works once. It wasn’t emailed, so share it privately, for example on WhatsApp.'}
         </p>
       </section>
 
@@ -195,11 +207,22 @@ export function CoachAdminPage() {
               <Copy size={15} />
               Copy link
             </button>
+            <a
+              href={whatsappShareLink(
+                `Here is your Thirumal Chess Academy password reset link (it works once and expires in 30 minutes): ${resetLink}`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-success-200 bg-success-50 px-3 py-2 text-sm font-medium text-success-800"
+            >
+              <MessageCircle size={15} aria-hidden="true" />
+              Share on WhatsApp
+            </a>
           </div>
           <p className="mt-2 text-xs text-warning-900">
             {resetEmailSent
               ? 'The reset link was emailed, expires after 30 minutes, and works once. You can copy it to share privately.'
-              : 'Email delivery failed. The reset link expires after 30 minutes and works once; copy it to share privately.'}
+              : 'It wasn’t emailed. The reset link expires after 30 minutes and works once; share it privately, for example on WhatsApp.'}
           </p>
         </section>
       )}

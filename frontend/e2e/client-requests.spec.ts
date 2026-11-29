@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+import { adminEmail, adminPassword, api, createCoach, deactivateUser, isoDate, signIn } from './support';
+
+const coachPassword = 'Instructor!Test2026';
+// UK numbers reserved for drama and testing (020 7946 0000–0999): valid format, never assigned.
+// A new one per run, because each phone number may only have a few requests waiting.
+const phoneSuffix = String(Date.now() % 1000).padStart(3, '0');
+const clientPhone = `+44 20 7946 0${phoneSuffix}`;
+const clientPhoneDigits = `442079460${phoneSuffix}`;
+
+async function requestDemo(client: Page, coachId: string, clientName: string, dayOffset: number) {
+  await client.goto(`/book-demo?coach=${coachId}&date=${isoDate(dayOffset)}`);
+  await client
+    .getByRole('button', { name: /^\d{1,2}:\d{2}\s(?:AM|PM)$/i })
+    .first()
+    .click({ timeout: 30_000 });
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await client.getByLabel('Student name').fill(clientName);
+  await client.getByLabel('Phone number').fill(clientPhone);
+  await client.getByRole('button', { name: 'Review booking' }).click();
+  await expect(client.getByText('This sends a request.')).toBeVisible();
+  await client.getByRole('button', { name: 'Send booking request' }).click();
+  await expect(client.getByRole('heading', { name: 'Request sent' })).toBeVisible();
+  const reference = (await client.getByText(/^TCA-[A-Z0-9]{6}$/).textContent())!.trim();
+  const statusUrl = (await client.getByRole('link', { name: 'Open status page' }).getAttribute('href'))!;
+  return { reference, statusUrl };
+}
+
+test('a client request holds the slot until an admin confirms or declines it, and the client can follow it', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const unique = Date.now();
+  const coachName = `Request Coach ${unique}`;
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await signIn(admin, adminEmail, adminPassword);
+  await expect(admin.getByText('Academy workspace')).toBeVisible();
+  let coachUserId = '';
+
+  try {
+    const coachContext = await browser.newContext();
+    coachUserId = await createCoach(
+      admin,
+      adminContext,
+      coachContext,
+      `request-coach-${unique}@example.com`,
+      coachName,
+      coachPassword,
+    );
+    await coachContext.close();
+    const coachId = (
+      await api<{ id: string; user_id: string }[]>(admin.request, adminContext, 'GET', '/api/v1/instructors')
+    ).find((item) => item.user_id === coachUserId)!.id;
+    await api(admin.request, adminContext, 'PUT', `/api/v1/instructors/${coachId}/availability`, {
+      rules: Array.from({ length: 7 }, (_, day) => ({
+        day_of_week: day,
+        start_local_time: '09:00',
+        end_local_time: '17:00',
+      })),
+    });
+
+    // --- A client (not signed in) sends two requests from the public page. ---
+    const clientContext = await browser.newContext();
+    const client = await clientContext.newPage();
+    client.setDefaultNavigationTimeout(90_000);
+    const first = await requestDemo(client, coachId, `Asha Client ${unique}`, 3);
+    const second = await requestDemo(client, coachId, `Ben Client ${unique}`, 4);
+    expect(first.reference).not.toBe(second.reference);
+
+    await client.goto(first.statusUrl);
+    await expect(client.getByText('Waiting for the academy to confirm')).toBeVisible({ timeout: 30_000 });
+    await expect(client.getByText(first.reference)).toBeVisible();
+
+    // --- The admin is alerted in the app (bell) without any email. ---
+    await expect
+      .poll(
+        async () =>
+          (
+            await api<{ items: { title: string; body: string }[] }>(
+              admin.request,
+              adminContext,
+              'GET',
+              '/api/v1/notifications?limit=100',
+            )
+          ).items.filter((item) => item.title === 'New demo request' && item.body.includes(`Asha`)).length,
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThanOrEqual(1);
+
+    // --- Admin: contact the client, then confirm one request and decline the other. ---
+    await admin.getByRole('link', { name: /^Approvals/ }).click();
+    await expect(admin.getByRole('button', { name: /^Client bookings/ })).toHaveAttribute('aria-current', 'page');
+    const firstCard = admin.getByRole('article', { name: `Booking request ${first.reference}` });
+    await expect(firstCard).toBeVisible({ timeout: 30_000 });
+    const whatsapp = await firstCard.getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
+    expect(whatsapp).toContain(`https://wa.me/${clientPhoneDigits}?text=`);
+    expect(decodeURIComponent(whatsapp!)).toContain(first.reference);
+    await expect(firstCard.getByRole('link', { name: 'Call' })).toHaveAttribute('href', `tel:+${clientPhoneDigits}`);
+    await firstCard.getByRole('button', { name: 'Confirm booking' }).click();
+    await expect(admin.getByText(`Confirmed ${first.reference}.`)).toBeVisible();
+    await expect(firstCard).toHaveCount(0);
+
+    const secondCard = admin.getByRole('article', { name: `Booking request ${second.reference}` });
+    await secondCard.getByRole('button', { name: 'Decline' }).click();
+    await admin.getByLabel('Reason for the client (optional)').fill('The coach is away that week.');
+    await admin.getByRole('button', { name: 'Decline request' }).click();
+    await expect(admin.getByText(`Declined ${second.reference}. The time is free again.`)).toBeVisible();
+
+    // --- The client's status pages show the outcome. ---
+    await client.goto(first.statusUrl);
+    await client.reload(); // same address as before: load the latest status
+    await expect(client.getByText('Confirmed', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await client.goto(second.statusUrl);
+    await expect(client.getByText('Not confirmed', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(client.getByText('The coach is away that week.')).toBeVisible();
+    await expect(client.getByRole('link', { name: 'Choose another time' })).toBeVisible();
+
+    // A wrong link explains itself instead of failing silently.
+    await client.goto('/booking-status#not-a-real-token-but-long-enough');
+    await expect(client.getByRole('heading', { name: 'This link isn’t working' })).toBeVisible({ timeout: 30_000 });
+    await clientContext.close();
+  } finally {
+    if (coachUserId) await deactivateUser(admin, adminContext, coachUserId);
+    await adminContext.close();
+  }
+});

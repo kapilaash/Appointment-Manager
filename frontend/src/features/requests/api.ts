@@ -83,9 +83,10 @@ export const changeRequestApi = api.injectEndpoints({
       query: (params) => ({ url: '/change-requests', params: params ?? {} }),
       providesTags: ['ChangeRequests'],
     }),
-    pendingChangeRequestCount: build.query<{ pending: number }, void>({
+    /** Coach change requests waiting, plus (for admins) client booking requests still held. */
+    pendingChangeRequestCount: build.query<{ pending: number; booking_requests: number }, void>({
       query: () => '/change-requests/pending-count',
-      providesTags: ['ChangeRequests'],
+      providesTags: ['ChangeRequests', 'Appointment'],
     }),
     approveChangeRequest: build.mutation<ApproveResult, { id: string; review_note?: string }>({
       query: ({ id, ...body }) => ({ url: `/change-requests/${id}/approve`, method: 'POST', body }),

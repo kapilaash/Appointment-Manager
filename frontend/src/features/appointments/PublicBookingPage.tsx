@@ -16,8 +16,8 @@ export function PublicBookingPage() {
         </header>
         <BookingPage publicMode />
         <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-neutral-500">
-          Your contact details are used to arrange this demo and send booking updates. Academy workspace pages remain
-          access controlled.
+          Your name and contact details are used only to arrange this demo class and tell you about it. They are kept by
+          the academy and never shared or used for marketing.
         </p>
       </div>
     </main>

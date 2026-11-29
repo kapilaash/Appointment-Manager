@@ -17,6 +17,9 @@ import { getCountryCode } from '@vvo/tzdb';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
+import { apiErrorDetail } from '../../lib/apiError';
+import { normalisedPhone } from '../../lib/phone';
+import { rememberBooking } from '../../lib/savedBookings';
 import { useInstructorsQuery, usePublicBookingInstructorsQuery } from '../instructors/api';
 import {
   useAvailableSlotsQuery,
@@ -28,12 +31,14 @@ import {
   type Appointment,
   type PublicBookingReceipt,
 } from './api';
+import { RequestSent } from './RequestSent';
 
-const schema = z.object({
+const baseSchema = z.object({
   name: z.string().trim().min(1, 'Student name is required').max(160),
   parent_name: z.string().max(160).optional(),
-  email: z.email({ error: 'Enter a valid email address' }),
+  email: z.union([z.literal(''), z.email({ error: 'Enter a valid email address' })]).optional(),
   phone: z.string().max(40).optional(),
+  whatsapp: z.boolean(),
   country_code: z.string().regex(/^[A-Z]{2}$/, 'Choose your country'),
   timezone: z.string().min(1, 'Choose a time zone'),
   notes: z.string().max(4000).optional(),
@@ -47,7 +52,23 @@ const schema = z.object({
     ])
     .optional(),
 });
-type Values = z.infer<typeof schema>;
+type Values = z.infer<typeof baseSchema>;
+
+const phoneHint = 'Enter a phone number we can reach, e.g. +91 98765 43210';
+
+/** Clients are confirmed by WhatsApp or phone, so they must give a phone number; staff need any contact. */
+function schemaFor(publicMode: boolean) {
+  return baseSchema.superRefine((values, context) => {
+    const phone = values.phone?.trim() ?? '';
+    if (phone && !normalisedPhone(phone, values.country_code)) {
+      context.addIssue({ code: 'custom', path: ['phone'], message: "This phone number doesn't look right" });
+    }
+    if (publicMode && !phone) context.addIssue({ code: 'custom', path: ['phone'], message: phoneHint });
+    if (!publicMode && !phone && !values.email) {
+      context.addIssue({ code: 'custom', path: ['phone'], message: 'Add a phone number or an email address' });
+    }
+  });
+}
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
 
 export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {}) {
@@ -97,9 +118,12 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
   const slotQuery = publicMode ? publicSlotQuery : privateSlotQuery;
   const bookingBusy = publicMode ? publicResult.isLoading : result.isLoading;
   const bookingFailed = publicMode ? publicResult.isError : result.isError;
+  const [schema] = useState(() => schemaFor(publicMode));
+  const emailEnabled = !publicMode || publicSettings.data?.email_enabled !== false;
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
+      whatsapp: true,
       country_code: getCountryCode(browserZone) ?? '',
       timezone: browserZone,
       name: '',
@@ -120,7 +144,12 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
 
   async function confirm(values: Values) {
     if (!instructorId || !slot) return;
-    const { notes, meeting_url, website, ...student } = values;
+    const { notes, meeting_url, website, email, phone, ...rest } = values;
+    const student = {
+      ...rest,
+      ...(email ? { email } : {}),
+      ...(phone?.trim() ? { phone: normalisedPhone(phone, rest.country_code) ?? phone } : {}),
+    };
     try {
       const appointment = publicMode
         ? await createPublic({
@@ -142,6 +171,13 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
             idempotencyKey: idempotencyKey.current,
           }).unwrap();
       setCreated(appointment);
+      if (publicMode && 'status_token' in appointment && appointment.status_token) {
+        rememberBooking({
+          reference: appointment.reference,
+          token: appointment.status_token,
+          starts_at: appointment.starts_at,
+        });
+      }
       idempotencyKey.current = crypto.randomUUID();
       setStep(4);
     } catch {
@@ -415,12 +451,32 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
             <Field label="Parent / guardian name (optional)" error={form.formState.errors.parent_name?.message}>
               <input {...form.register('parent_name')} />
             </Field>
-            <Field label="Contact email" error={form.formState.errors.email?.message}>
-              <input {...form.register('email')} type="email" autoComplete="email" />
-            </Field>
-            <Field label="Phone (optional)" error={form.formState.errors.phone?.message}>
-              <input {...form.register('phone')} type="tel" autoComplete="tel" />
-            </Field>
+            <div className="space-y-2">
+              <Field
+                label={publicMode ? 'Phone number' : 'Phone'}
+                error={form.formState.errors.phone?.message}
+                hint={publicMode ? 'The academy will confirm your demo on this number.' : undefined}
+              >
+                <input {...form.register('phone')} type="tel" autoComplete="tel" inputMode="tel" />
+              </Field>
+              <label className="flex min-h-10 items-center gap-2 text-sm text-neutral-700">
+                <input
+                  type="checkbox"
+                  {...form.register('whatsapp')}
+                  className="h-4 w-4 rounded border-neutral-300 accent-accent-600"
+                />
+                This number has WhatsApp
+              </label>
+            </div>
+            {emailEnabled && (
+              <Field
+                label={publicMode ? 'Email (optional)' : 'Email'}
+                error={form.formState.errors.email?.message}
+                hint={publicMode ? 'Only used to send you booking updates.' : undefined}
+              >
+                <input {...form.register('email')} type="email" autoComplete="email" />
+              </Field>
+            )}
             <div className="sm:col-span-2">
               <TimeZoneSelect
                 required
@@ -463,7 +519,17 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
           <div className="mt-5 divide-y divide-neutral-100 rounded-xl border border-neutral-200">
             {[
               ['Student', form.getValues('name')],
-              ['Contact', form.getValues('email')],
+              [
+                'Contact',
+                [
+                  form.getValues('phone')?.trim()
+                    ? `${normalisedPhone(form.getValues('phone') ?? '', form.getValues('country_code')) ?? form.getValues('phone')}${form.getValues('whatsapp') ? ' (WhatsApp)' : ''}`
+                    : '',
+                  form.getValues('email') ?? '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              ],
               ['Instructor', instructor?.display_name ?? ''],
               [
                 'Date and time',
@@ -507,19 +573,42 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
               </div>
             ))}
           </div>
+          {publicMode && (
+            <p className="mt-4 rounded-lg bg-accent-50 p-3 text-sm leading-6 text-accent-900">
+              This sends a request. The academy confirms it by WhatsApp or phone, usually within{' '}
+              {publicSettings.data?.request_hold_hours ?? 24} hours. Your time is held for you until then.
+            </p>
+          )}
           {bookingFailed && (
             <p role="alert" className="mt-4 rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
-              This slot may have just been booked. Review availability and try again.
+              {apiErrorDetail(publicMode ? publicResult.error : result.error) ??
+                'This slot may have just been booked. Review availability and try again.'}
             </p>
           )}
           <div className="mt-6 flex justify-end border-t border-neutral-100 pt-4">
             <Button className="w-full sm:w-auto" disabled={bookingBusy} onClick={() => void confirm(form.getValues())}>
-              {bookingBusy ? 'Booking…' : 'Confirm demo class'}
+              {bookingBusy
+                ? publicMode
+                  ? 'Sending…'
+                  : 'Booking…'
+                : publicMode
+                  ? 'Send booking request'
+                  : 'Confirm demo class'}
             </Button>
           </div>
         </Card>
       )}
-      {step === 4 && created && (
+      {step === 4 && created && 'status_token' in created && (
+        <RequestSent
+          receipt={created}
+          coachName={instructor?.display_name ?? 'your coach'}
+          clientTimezone={form.getValues('timezone') || browserZone}
+          contactPhone={publicSettings.data?.academy_contact_phone ?? null}
+          publicKey={publicSettings.data?.push_public_key ?? null}
+          onBookAnother={startAnotherBooking}
+        />
+      )}
+      {step === 4 && created && !('status_token' in created) && (
         <Card className="mx-auto max-w-xl p-8 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-success-100 text-success-700">
             <Check size={25} />
@@ -530,7 +619,7 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
             {created.meeting_url
               ? 'The meeting link is included in the booking details and notifications.'
               : 'The academy can coordinate meeting details separately.'}{' '}
-            Reference: <span className="font-mono text-neutral-700">{created.id.slice(0, 8)}</span>
+            Reference: <span className="font-mono text-neutral-700">{created.reference}</span>
           </p>
           {created.meeting_url && (
             <a
@@ -567,10 +656,12 @@ function EmptySlots({ children }: { children: string }) {
 function Field({
   label,
   error,
+  hint,
   children,
 }: {
   label: string;
   error?: string | undefined;
+  hint?: string | undefined;
   children: ReactElement<InputHTMLAttributes<HTMLInputElement>>;
 }) {
   return (
@@ -578,7 +669,9 @@ function Field({
       {label}
       {cloneElement(children, {
         className: `mt-2 w-full rounded-lg border ${error ? 'border-danger-400' : 'border-neutral-300'} bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-100`,
+        'aria-invalid': error ? true : undefined,
       })}
+      {hint && !error && <span className="mt-1 block text-xs font-normal text-neutral-500">{hint}</span>}
       {error && <span className="mt-1 block text-xs text-danger-600">{error}</span>}
     </label>
   );

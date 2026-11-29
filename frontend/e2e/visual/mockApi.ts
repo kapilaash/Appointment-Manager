@@ -62,6 +62,9 @@ const appointment = (
   pending: string | null = null,
 ) => ({
   id,
+  reference: `TCA-${id.toUpperCase().padEnd(6, 'X')}`,
+  hold_expires_at: status === 'requested' ? '2026-03-11T08:00:00Z' : null,
+  decline_reason: null,
   instructor_id: coach.id,
   student_id: `s-${id}`,
   starts_at: startsAt,
@@ -78,7 +81,8 @@ const appointment = (
     name: student,
     parent_name: 'Parent',
     email: `${student.split(' ')[0]!.toLowerCase()}@example.com`,
-    phone: null,
+    phone: status === 'requested' ? '+13125550147' : null,
+    whatsapp: true,
     country_code: 'US',
     timezone: 'America/Chicago',
   },
@@ -91,6 +95,38 @@ const appointments = [
   appointment('a3', coaches[2]!, 'Ava Johnson', '2026-03-11T14:00:00Z'),
   appointment('a4', coaches[0]!, 'Noah Patel', '2026-03-09T10:00:00Z', 'completed'),
   appointment('a5', coaches[1]!, 'Emma Rossi', '2026-03-12T16:00:00Z', 'cancelled'),
+  appointment('a6', coaches[0]!, 'Isla Thompson', '2026-03-12T13:30:00Z', 'requested'),
+  appointment('a7', coaches[2]!, 'Kabir Singh', '2026-03-13T15:00:00Z', 'requested'),
+];
+
+const notifications = [
+  {
+    id: 'n1',
+    kind: 'booking_requests',
+    title: 'New demo request',
+    body: 'Isla with Arjun Mehta · Thu 12 Mar, 19:00 IST. Confirm or decline.',
+    link: '/requests?tab=bookings&ref=TCA-A6XXXX',
+    created_at: '2026-03-10T09:12:00Z',
+    read_at: null,
+  },
+  {
+    id: 'n2',
+    kind: 'change_requests',
+    title: 'Approval needed',
+    body: 'Sofia Laurent: Demo cancellation',
+    link: '/requests?tab=changes',
+    created_at: '2026-03-09T12:30:00Z',
+    read_at: null,
+  },
+  {
+    id: 'n3',
+    kind: 'booking_updates',
+    title: 'Demo class booked',
+    body: 'Maya · Tue 10 Mar, 16:30 IST',
+    link: '/appointments',
+    created_at: '2026-03-08T15:00:00Z',
+    read_at: '2026-03-08T16:00:00Z',
+  },
 ];
 
 const weekly = (start: string, end: string) =>
@@ -205,8 +241,57 @@ export async function mockApi(page: Page, { signedIn = true }: { signedIn?: bool
         today_appointments: 2,
         cancelled_appointments: 1,
       });
-    if (path === '/appointments' && method === 'GET') return respond(route, appointments);
-    if (path === '/change-requests/pending-count') return respond(route, { pending: changeRequests.length });
+    if (path === '/appointments' && method === 'GET') {
+      const status = url.searchParams.get('status');
+      return respond(route, status ? appointments.filter((item) => item.status === status) : appointments);
+    }
+    if (path === '/change-requests/pending-count')
+      return respond(route, {
+        pending: changeRequests.length,
+        booking_requests: appointments.filter((item) => item.status === 'requested').length,
+      });
+    if (path === '/notifications/unread-count')
+      return respond(route, { unread: notifications.filter((item) => !item.read_at).length });
+    if (path === '/notifications') return respond(route, { items: notifications, next_before: null });
+    if (path === '/notifications/push/config')
+      return respond(route, { enabled: true, public_key: 'BKvisualtestkey', email_enabled: false });
+    if (path === '/notifications/push/devices')
+      return respond(route, [
+        {
+          id: 'd1',
+          label: 'Chrome on Android',
+          created_at: '2026-03-01T10:00:00Z',
+          last_success_at: '2026-03-09T12:30:00Z',
+          failing: false,
+          endpoint_hint: 'abcdefghijklmnop',
+        },
+      ]);
+    if (path === '/notifications/preferences')
+      return respond(route, { booking_requests: true, change_requests: true, booking_updates: false });
+    if (path === '/public/booking-settings')
+      return respond(route, {
+        demo_duration_minutes: 60,
+        request_hold_hours: 24,
+        academy_contact_phone: '+919876543210',
+        email_enabled: false,
+        push_public_key: null,
+      });
+    if (path === '/public/bookings/status')
+      return respond(route, {
+        reference: 'TCA-A6XXXX',
+        status: 'requested',
+        next_steps: 'Your request has been sent. The academy will contact you by WhatsApp or phone to confirm it.',
+        starts_at: '2026-03-12T13:30:00Z',
+        ends_at: '2026-03-12T14:30:00Z',
+        client_timezone: 'America/Chicago',
+        client_first_name: 'Isla',
+        coach_name: 'Arjun Mehta',
+        hold_expires_at: '2026-03-11T08:00:00Z',
+        reason: null,
+        meeting_url: null,
+        academy_contact_phone: '+919876543210',
+        push_public_key: null,
+      });
     if (path === '/change-requests')
       return respond(route, {
         items: url.searchParams.get('status') === 'pending' ? changeRequests : changeRequests,
@@ -239,6 +324,12 @@ export async function mockApi(page: Page, { signedIn = true }: { signedIn?: bool
         slot_interval_minutes: 30,
         buffer_before_minutes: 0,
         buffer_after_minutes: 15,
+        request_hold_hours: 24,
+        academy_contact_phone: '+919876543210',
+        whatsapp_confirm_template:
+          'Hello {client}, your chess demo class with {coach} on {date} at {time} is confirmed. Booking reference: {reference}.',
+        whatsapp_decline_template:
+          "Hello {client}, sorry, we can't confirm your demo class on {date} at {time}. Would another time suit you?",
       });
     if (path === '/profile')
       return respond(route, {

@@ -479,6 +479,19 @@ dialog[open]::backdrop {
   border-color: rgb(var(--calendar-completed-bg));
   color: rgb(var(--calendar-completed-text)) !important;
 }
+/* A client's request holds the time but isn't confirmed: same colours, dashed outline. */
+.calendar-theme .fc .fc-event.calendar-event-requested {
+  background: rgb(var(--calendar-cancelled-bg));
+  border: 2px dashed rgb(var(--calendar-confirmed-bg));
+  color: rgb(var(--calendar-cancelled-text)) !important;
+}
+.calendar-theme .fc .fc-event.calendar-event-declined,
+.calendar-theme .fc .fc-event.calendar-event-expired {
+  background: rgb(var(--calendar-cancelled-bg));
+  border-color: rgb(var(--calendar-cancelled-bg));
+  color: rgb(var(--calendar-cancelled-text)) !important;
+  opacity: 0.7;
+}
 .calendar-theme .fc .fc-event .fc-event-main {
   color: inherit;
 }

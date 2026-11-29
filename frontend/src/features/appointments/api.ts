@@ -1,12 +1,18 @@
 import { api } from '../../app/store/api';
+import type { PushSubscriptionBody } from '../../lib/pwa';
 import type { ChangeRequestType, PendingReceipt } from '../requests/api';
+
+/** 'requested' = a client's booking waiting for an admin; the slot is held until it expires. */
+export type AppointmentStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'completed';
 
 export type Student = {
   id: string;
   name: string;
   parent_name?: string | null;
-  email: string;
+  email: string | null;
   phone?: string | null;
+  /** The client said this phone number has WhatsApp. */
+  whatsapp?: boolean;
   country_code: string | null;
   timezone: string;
 };
@@ -16,7 +22,12 @@ export type Appointment = {
   student_id: string | null;
   starts_at: string;
   ends_at: string;
-  status: 'confirmed' | 'cancelled' | 'completed';
+  status: AppointmentStatus;
+  /** Human code a client can quote on the phone, e.g. TCA-4F7K2M. */
+  reference: string;
+  /** While status is 'requested': when the held slot is released automatically. */
+  hold_expires_at?: string | null;
+  decline_reason?: string | null;
   cancellation_reason?: string | null;
   reschedule_reason?: string | null;
   instructor_timezone: string;
@@ -32,10 +43,56 @@ export type Appointment = {
 };
 export type PublicBookingReceipt = {
   id: string;
+  reference: string;
   starts_at: string;
   ends_at: string;
-  status: 'confirmed';
-  meeting_url?: null;
+  status: 'requested';
+  hold_expires_at: string | null;
+  /** Secret for the private status link; only returned once, when the request is created. */
+  status_token: string | null;
+};
+export type PublicBookingSettings = {
+  demo_duration_minutes: number;
+  request_hold_hours: number;
+  academy_contact_phone: string | null;
+  email_enabled: boolean;
+  push_public_key: string | null;
+};
+export type BookingStatus = {
+  reference: string;
+  status: AppointmentStatus;
+  next_steps: string;
+  starts_at: string;
+  ends_at: string;
+  client_timezone: string;
+  client_first_name: string;
+  coach_name: string;
+  hold_expires_at: string | null;
+  reason: string | null;
+  meeting_url: string | null;
+  academy_contact_phone: string | null;
+  push_public_key: string | null;
+};
+export type AcademySettings = {
+  demo_duration_minutes: number;
+  slot_interval_minutes: number;
+  buffer_before_minutes: number;
+  buffer_after_minutes: number;
+  request_hold_hours: number;
+  /** Shown to clients on their status page; international format. */
+  academy_contact_phone: string;
+  /** Placeholders: {client} {date} {time} {coach} {reference} */
+  whatsapp_confirm_template: string;
+  whatsapp_decline_template: string;
+};
+type ContactFields = {
+  name: string;
+  parent_name?: string | undefined;
+  email?: string | undefined;
+  phone?: string | undefined;
+  whatsapp?: boolean | undefined;
+  country_code: string;
+  timezone: string;
 };
 
 export const appointmentApi = api.injectEndpoints({
@@ -79,8 +136,32 @@ export const appointmentApi = api.injectEndpoints({
       }),
       providesTags: (_result, _error, arg) => [{ type: 'Availability', id: arg.instructorId }],
     }),
-    publicBookingSettings: build.query<{ demo_duration_minutes: number }, void>({
+    publicBookingSettings: build.query<PublicBookingSettings, void>({
       query: () => '/public/booking-settings',
+    }),
+    bookingStatus: build.query<BookingStatus, string>({
+      query: (token) => ({ url: '/public/bookings/status', headers: { 'X-Booking-Token': token } }),
+      providesTags: ['Appointment'],
+    }),
+    followBookingOnDevice: build.mutation<void, { token: string; subscription: PushSubscriptionBody }>({
+      query: ({ token, subscription }) => ({
+        url: '/public/bookings/push-subscriptions',
+        method: 'POST',
+        body: subscription,
+        headers: { 'X-Booking-Token': token },
+      }),
+    }),
+    confirmBookingRequest: build.mutation<Appointment, string>({
+      query: (id) => ({ url: `/appointments/${id}/confirm`, method: 'POST' }),
+      invalidatesTags: ['Appointment', 'Availability', 'Dashboard', 'ChangeRequests'],
+    }),
+    declineBookingRequest: build.mutation<Appointment, { id: string; reason?: string }>({
+      query: ({ id, reason }) => ({
+        url: `/appointments/${id}/decline`,
+        method: 'POST',
+        body: { reason: reason || null },
+      }),
+      invalidatesTags: ['Appointment', 'Availability', 'Dashboard', 'ChangeRequests'],
     }),
     appointment: build.query<Appointment, string>({
       query: (id) => `/appointments/${id}`,
@@ -92,14 +173,7 @@ export const appointmentApi = api.injectEndpoints({
         instructor_id: string;
         starts_at: string;
         duration_minutes: number;
-        student: {
-          name: string;
-          parent_name?: string | undefined;
-          email: string;
-          phone?: string | undefined;
-          country_code: string;
-          timezone: string;
-        };
+        student: ContactFields;
         notes?: string | undefined;
         meeting_url?: string | null | undefined;
         idempotencyKey: string;
@@ -119,14 +193,7 @@ export const appointmentApi = api.injectEndpoints({
         instructor_id: string;
         starts_at: string;
         duration_minutes: number;
-        student: {
-          name: string;
-          parent_name?: string | undefined;
-          email: string;
-          phone?: string | undefined;
-          country_code: string;
-          timezone: string;
-        };
+        student: ContactFields;
         notes?: string | undefined;
         website: string;
         idempotencyKey: string;
@@ -183,28 +250,13 @@ export const appointmentApi = api.injectEndpoints({
       }),
       providesTags: ['Dashboard'],
     }),
-    settings: build.query<
-      {
-        demo_duration_minutes: number;
-        slot_interval_minutes: number;
-        buffer_before_minutes: number;
-        buffer_after_minutes: number;
-      },
-      void
-    >({
+    settings: build.query<AcademySettings, void>({
       query: () => '/settings',
+      providesTags: ['Settings'],
     }),
-    saveSettings: build.mutation<
-      Record<string, number>,
-      {
-        demo_duration_minutes: number;
-        slot_interval_minutes: number;
-        buffer_before_minutes: number;
-        buffer_after_minutes: number;
-      }
-    >({
+    saveSettings: build.mutation<AcademySettings, Partial<AcademySettings>>({
       query: (body) => ({ url: '/settings', method: 'PUT', body }),
-      invalidatesTags: ['Dashboard', 'Availability'],
+      invalidatesTags: ['Dashboard', 'Availability', 'Settings'],
     }),
   }),
 });
@@ -218,6 +270,10 @@ export const {
   usePublicAvailableSlotsQuery,
   useCreatePublicAppointmentMutation,
   usePublicBookingSettingsQuery,
+  useBookingStatusQuery,
+  useFollowBookingOnDeviceMutation,
+  useConfirmBookingRequestMutation,
+  useDeclineBookingRequestMutation,
   useCancelAppointmentMutation,
   useRescheduleAppointmentMutation,
   useCompleteAppointmentMutation,

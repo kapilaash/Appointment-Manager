@@ -21,7 +21,7 @@ describe('LoginPage', () => {
 
   it('offers a password reset link and explains that the username is the email', () => {
     render(<LoginPage />);
-    expect(screen.getByRole('link', { name: /reset it by email/i })).toHaveAttribute('href', '/forgot-password');
+    expect(screen.getByRole('link', { name: /reset it/i })).toHaveAttribute('href', '/forgot-password');
     expect(screen.getByText(/your username is the email address/i)).toBeInTheDocument();
   });
 

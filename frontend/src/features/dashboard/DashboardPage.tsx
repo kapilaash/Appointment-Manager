@@ -1,3 +1,5 @@
+import { InstallAppCard } from '../install/InstallApp';
+import { AlertReadiness } from '../notifications/AlertReadiness';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarCheck2, Clock3, Plus, Users, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -76,6 +78,8 @@ export function DashboardPage({ user }: { user: User }) {
           </Link>
         )}
       </div>
+      {!instructor && <AlertReadiness />}
+      <InstallAppCard />
       {summary.isError && (
         <div role="alert" className="rounded-xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800">
           Dashboard data could not be loaded. Check that the API and database are running, then refresh.

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
+  Download,
   Clock3,
   Crown,
   GraduationCap,
@@ -21,6 +22,9 @@ import {
 import { useLogoutMutation, useMeQuery } from '../../features/auth/api';
 import { ThemeProvider } from '../../features/appearance/ThemeContext';
 import { LoginPage } from '../../features/auth/LoginPage';
+import { useInstallAction } from '../../features/install/useInstallAction';
+import { NotificationBell } from '../../features/notifications/NotificationBell';
+import { usePushDeviceSync } from '../../features/notifications/usePushDeviceSync';
 import { usePendingChangeRequestCountQuery } from '../../features/requests/api';
 import { cn } from '../../lib/cn';
 import { Button } from '../ui/Button';
@@ -83,6 +87,7 @@ function AccountMenu({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const installer = useInstallAction();
 
   // Close when clicking elsewhere or pressing Escape (focus returns to the trigger).
   useEffect(() => {
@@ -161,6 +166,20 @@ function AccountMenu({
               <Palette size={16} aria-hidden="true" />
               Appearance & settings
             </Link>
+            {installer.available && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void installer.install();
+                }}
+                className={itemClass}
+              >
+                <Download size={16} aria-hidden="true" />
+                Install app
+              </button>
+            )}
             <button
               role="menuitem"
               type="button"
@@ -176,6 +195,7 @@ function AccountMenu({
           </div>
         </div>
       )}
+      {installer.stepsDialog}
     </div>
   );
 }
@@ -184,13 +204,13 @@ export function App() {
   const auth = useMeQuery();
   const [logout] = useLogoutMutation();
   // Admins see how many coach requests await review; coaches see their own waiting requests.
-  const pendingCount =
-    usePendingChangeRequestCountQuery(undefined, {
-      skip: !auth.data,
-      pollingInterval: 60_000,
-      skipPollingIfUnfocused: true,
-      refetchOnFocus: true,
-    }).data?.pending ?? 0;
+  const pending = usePendingChangeRequestCountQuery(undefined, {
+    skip: !auth.data,
+    pollingInterval: 60_000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+  }).data;
+  usePushDeviceSync(Boolean(auth.data));
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -235,6 +255,7 @@ export function App() {
 
   const user = auth.data;
   const requestsPath = user.role === 'admin' ? '/requests' : '/my-requests';
+  const pendingCount = (pending?.pending ?? 0) + (pending?.booking_requests ?? 0);
   const links = (user.role === 'admin' ? adminLinks : instructorLinks).map((link) => ({
     ...link,
     badge: link.to === requestsPath ? pendingCount : 0,
@@ -331,7 +352,8 @@ export function App() {
                 <p className="text-xs text-neutral-500">Academy workspace</p>
                 <h1 className="mt-0.5 text-lg font-semibold text-neutral-900">{title}</h1>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <NotificationBell />
                 <div className="hidden text-right sm:block">
                   <p className="text-sm font-medium text-neutral-800">{user.full_name || user.email}</p>
                   <p className="text-xs capitalize text-neutral-500">

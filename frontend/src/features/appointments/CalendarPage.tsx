@@ -6,7 +6,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import type { EventApi } from '@fullcalendar/core';
 import { BadgeCheck, CalendarClock, CheckCircle2, ChevronLeft, Clock3, ExternalLink, X, XCircle } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
@@ -87,7 +87,14 @@ export function CalendarPage() {
   const calendarRef = useRef<FullCalendar>(null);
   const [complete, completeResult] = useCompleteAppointmentMutation();
   const isRescheduling = searchParams.has('reschedule');
-  const appointmentRows = useMemo(() => appointments.currentData ?? [], [appointments.currentData]);
+  // Declined and expired requests never took place; show them only when asked for by the filter.
+  const appointmentRows = useMemo(
+    () =>
+      (appointments.currentData ?? []).filter(
+        (item) => status || (item.status !== 'declined' && item.status !== 'expired'),
+      ),
+    [appointments.currentData, status],
+  );
   const todayInCoachTimezone = appointmentTimezone
     ? formatInTimeZone(new Date(), appointmentTimezone, 'yyyy-MM-dd')
     : undefined;
@@ -160,10 +167,10 @@ export function CalendarPage() {
     () =>
       appointmentRows.reduce(
         (counts, item) => {
-          counts[item.status] += 1;
+          if (item.status in counts) counts[item.status as keyof typeof counts] += 1;
           return counts;
         },
-        { confirmed: 0, cancelled: 0, completed: 0 },
+        { requested: 0, confirmed: 0, cancelled: 0, completed: 0 },
       ),
     [appointmentRows],
   );
@@ -237,9 +244,12 @@ export function CalendarPage() {
             className="w-full rounded-lg border border-neutral-300 bg-surface px-3 text-sm sm:w-auto"
           >
             <option value="">All statuses</option>
+            <option value="requested">Awaiting approval</option>
             <option value="confirmed">Confirmed</option>
             <option value="cancelled">Cancelled</option>
             <option value="completed">Completed</option>
+            <option value="declined">Declined</option>
+            <option value="expired">Expired</option>
           </select>
         </div>
       </div>
@@ -293,8 +303,28 @@ export function CalendarPage() {
               </p>
               <p className="mt-1 text-xs text-neutral-500">
                 Coach time zone: {appointment.instructor_timezone}
+                {appointment.student?.phone ? ` · ${appointment.student.phone}` : ''}
                 {appointment.student?.email ? ` · ${appointment.student.email}` : ''}
+                {` · Ref ${appointment.reference}`}
               </p>
+              {appointment.status === 'requested' && (
+                <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-900">
+                  This is a client request waiting for an admin. The time is held until it’s confirmed or declined.{' '}
+                  {currentUser.data?.role === 'admin' && (
+                    <Link
+                      to={`/requests?tab=bookings&ref=${appointment.reference}`}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Review the request
+                    </Link>
+                  )}
+                </p>
+              )}
+              {appointment.decline_reason && (
+                <p className="mt-3 text-sm text-neutral-600">
+                  <strong>Declined:</strong> {appointment.decline_reason}
+                </p>
+              )}
               {appointment.meeting_url && (
                 <a
                   href={appointment.meeting_url}
@@ -484,6 +514,12 @@ export function CalendarPage() {
           Calendar events could not be loaded.
         </p>
       )}
+      {statusCounts.requested > 0 && (
+        <p className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-sm text-warning-900">
+          {statusCounts.requested} client {statusCounts.requested === 1 ? 'request is' : 'requests are'} awaiting
+          approval in this view (dashed outline).
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="flex flex-col items-center gap-0.5 p-2 text-center sm:flex-row sm:gap-3 sm:p-4 sm:text-left">
           <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-50 text-accent-700 sm:grid">
@@ -547,11 +583,15 @@ export function CalendarPage() {
             events={events}
             eventContent={(arg) => {
               const statusLabel =
-                arg.event.extendedProps.status === 'cancelled'
-                  ? 'Cancelled · '
-                  : arg.event.extendedProps.status === 'completed'
-                    ? 'Completed · '
-                    : '';
+                (
+                  {
+                    requested: 'Awaiting approval · ',
+                    cancelled: 'Cancelled · ',
+                    completed: 'Completed · ',
+                    declined: 'Declined · ',
+                    expired: 'Expired · ',
+                  } as Record<string, string>
+                )[String(arg.event.extendedProps.status)] ?? '';
               return (
                 <div className="min-w-0 overflow-hidden">
                   <span className="block truncate text-[10px] font-semibold">{arg.timeText}</span>

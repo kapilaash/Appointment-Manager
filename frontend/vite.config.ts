@@ -12,7 +12,12 @@ export default defineConfig(({ mode }) => {
   const sentryProject = process.env.SENTRY_PROJECT || env.SENTRY_PROJECT || '';
   const canUploadSourceMaps = Boolean(sentryAuthToken && sentryOrg && sentryProject);
 
+  // Versions the service worker, so each release replaces the previous release's cached files.
+  const appBuild =
+    mode === 'production' ? process.env.GITHUB_SHA || env.VITE_SENTRY_RELEASE || String(Date.now()) : 'dev';
+
   return {
+    define: { __APP_BUILD__: JSON.stringify(appBuild) },
     plugins: [
       react(),
       ...(canUploadSourceMaps
@@ -56,6 +61,7 @@ export default defineConfig(({ mode }) => {
         '@fullcalendar/timegrid',
         'date-fns',
         'date-fns-tz',
+        'libphonenumber-js/min',
         'lucide-react',
         'qrcode-generator',
         'react-hook-form',

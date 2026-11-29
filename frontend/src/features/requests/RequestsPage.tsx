@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { formatInTimeZone } from 'date-fns-tz';
 import { ArrowRight, Check, Hourglass, Inbox, Undo2, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
 import { useToast } from '../../components/ui/Toast';
 import { apiErrorDetail } from '../../lib/apiError';
 import { useMeQuery } from '../auth/api';
+import { BookingRequestsPanel } from './BookingRequestsPanel';
 import {
   useApproveChangeRequestMutation,
+  usePendingChangeRequestCountQuery,
   useChangeRequestsQuery,
   useRejectChangeRequestMutation,
   useWithdrawChangeRequestMutation,
@@ -164,6 +166,10 @@ function RequestDetails({ request }: { request: ChangeRequest }) {
 export function RequestsPage() {
   const me = useMeQuery();
   const isAdmin = me.data?.role === 'admin';
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Admins handle client booking requests first; coaches only have their own change requests.
+  const section = isAdmin && searchParams.get('tab') !== 'changes' ? 'bookings' : 'changes';
+  const counts = usePendingChangeRequestCountQuery(undefined, { skip: !isAdmin }).data;
   const [tab, setTab] = useState<ChangeRequestStatus | 'all'>('pending');
   const [cursor, setCursor] = useState<string | undefined>();
   const requests = useChangeRequestsQuery(
@@ -191,7 +197,7 @@ export function RequestsPage() {
     setAffected([]);
     try {
       const result = await approve({ id: request.id }).unwrap();
-      notify(`Approved: ${request.label.toLowerCase()} for ${request.instructor_name}. The coach has been emailed.`);
+      notify(`Approved: ${request.label.toLowerCase()} for ${request.instructor_name}. The coach has been notified.`);
       setAffected(result.affected_bookings);
     } catch (failure) {
       setError(apiErrorDetail(failure) ?? 'The request could not be approved. Refresh and try again.');
@@ -203,7 +209,7 @@ export function RequestsPage() {
     setError('');
     try {
       await reject({ id: rejectTarget.id, review_note: rejectNote.trim() }).unwrap();
-      notify(`Not approved. ${rejectTarget.instructor_name} has been emailed your note.`);
+      notify(`Not approved. ${rejectTarget.instructor_name} has been sent your note.`);
       setRejectTarget(null);
       setRejectNote('');
     } catch (failure) {
@@ -227,162 +233,197 @@ export function RequestsPage() {
         <h2 className="text-2xl font-semibold tracking-tight text-heading">{isAdmin ? 'Approvals' : 'My requests'}</h2>
         <p className="mt-1 text-sm text-neutral-500">
           {isAdmin
-            ? 'Coach changes to availability, time zone, and demo bookings take effect only after you approve them.'
-            : 'Changes you asked for. They take effect once an administrator approves them; you get an email either way.'}
+            ? 'Client demo requests and coach changes take effect only after you approve them.'
+            : 'Changes you asked for. They take effect once an administrator approves them; you’re notified either way.'}
         </p>
       </header>
 
-      <div role="tablist" aria-label="Filter requests" className="flex flex-wrap gap-2">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => chooseTab(item.id)}
-            className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${tab === item.id ? 'bg-accent text-on-accent shadow-sm' : 'bg-surface text-neutral-600 ring-1 ring-inset ring-neutral-200 hover:bg-neutral-50'}`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {affected.length > 0 && (
-        <div
-          role="status"
-          className="ui-enter rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-900"
-        >
-          Existing bookings were kept but now fall outside the approved hours. Review them:
-          {affected.map((id) => (
-            <Link key={id} className="ml-2 underline" to={`/calendar?appointment=${id}`}>
-              {id.slice(0, 8)}
-            </Link>
-          ))}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
-          {error}
-        </p>
-      )}
-
-      {requests.isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-40 animate-pulse rounded-2xl bg-surface" />
-          ))}
-        </div>
-      ) : requests.isError ? (
-        <Card className="p-6">
-          <p role="alert" className="text-sm text-danger-700">
-            Requests could not be loaded.
-          </p>
-          <Button variant="secondary" className="mt-3" onClick={() => void requests.refetch()}>
-            Retry
-          </Button>
-        </Card>
-      ) : items.length === 0 ? (
-        <Card className="grid place-items-center gap-2 p-12 text-center">
-          <Inbox size={28} className="text-neutral-300" aria-hidden="true" />
-          <p className="font-medium text-neutral-700">
-            {tab === 'pending' ? 'Nothing waiting for approval' : 'No requests in this view'}
-          </p>
-          <p className="text-sm text-neutral-500">
-            {tab === 'pending' && isAdmin ? 'New coach requests appear here and are emailed to every admin.' : ' '}
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {items.map((request) => (
-            <Card key={request.id} className="ui-enter p-5 sm:p-6">
-              <article aria-label={`${request.label} from ${request.instructor_name}`} className="space-y-4">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">{request.label}</p>
-                    <h3 className="mt-1 font-semibold text-heading">{request.instructor_name}</h3>
-                    <p className="mt-0.5 text-xs text-neutral-500">
-                      Sent{' '}
-                      {new Date(request.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ·
-                      coach time zone {request.instructor_timezone}
-                    </p>
-                  </div>
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1 self-start rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[request.status]}`}
-                  >
-                    {request.status === 'pending' && <Hourglass size={12} aria-hidden="true" />}
-                    {statusLabels[request.status]}
-                  </span>
-                </div>
-
-                <RequestDetails request={request} />
-
-                {request.coach_note && (
-                  <p className="rounded-lg border-l-4 border-accent-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
-                    <span className="font-medium">Coach note:</span> {request.coach_note}
-                  </p>
-                )}
-                {request.review_note && (
-                  <p className="rounded-lg border-l-4 border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
-                    <span className="font-medium">Admin note:</span> {request.review_note}
-                    {request.reviewed_by_email ? ` — ${request.reviewed_by_email}` : ''}
-                  </p>
-                )}
-
-                {request.status === 'pending' && (
-                  <div className="flex flex-col gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
-                    {request.appointment_id && (
-                      <Link
-                        to={`/calendar?appointment=${request.appointment_id}`}
-                        className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-neutral-600 hover:bg-neutral-100"
-                      >
-                        View demo
-                      </Link>
-                    )}
-                    {isAdmin ? (
-                      <>
-                        <Button
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => {
-                            setRejectTarget(request);
-                            setRejectNote('');
-                            setError('');
-                          }}
-                        >
-                          <X size={15} />
-                          Reject
-                        </Button>
-                        <Button disabled={busy} onClick={() => void approveRequest(request)}>
-                          <Check size={15} />
-                          Approve
-                        </Button>
-                      </>
-                    ) : (
-                      <Button variant="secondary" disabled={busy} onClick={() => void withdrawRequest(request)}>
-                        <Undo2 size={15} />
-                        Withdraw
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </article>
-            </Card>
-          ))}
-          {(cursor || requests.currentData?.next_cursor) && (
-            <div className="flex justify-center gap-2">
-              {cursor && (
-                <Button variant="ghost" onClick={() => setCursor(undefined)}>
-                  Back to newest
-                </Button>
+      {isAdmin && (
+        <nav aria-label="Approval queues" className="flex gap-1 rounded-xl bg-neutral-100 p-1 sm:inline-flex">
+          {(
+            [
+              ['bookings', 'Client bookings', counts?.booking_requests ?? 0],
+              ['changes', 'Coach changes', counts?.pending ?? 0],
+            ] as const
+          ).map(([id, label, count]) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => setSearchParams(id === 'bookings' ? {} : { tab: id }, { replace: true })}
+              className={`flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition sm:flex-none ${section === id ? 'bg-surface text-heading shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+            >
+              {label}
+              {count > 0 && (
+                <span className="rounded-full bg-warning-100 px-2 py-0.5 text-[11px] font-semibold text-warning-900">
+                  {count}
+                </span>
               )}
-              {requests.currentData?.next_cursor && (
-                <Button variant="secondary" onClick={() => setCursor(requests.currentData?.next_cursor ?? undefined)}>
-                  Older requests
-                </Button>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {section === 'bookings' ? (
+        <BookingRequestsPanel />
+      ) : (
+        <>
+          <div role="tablist" aria-label="Filter requests" className="flex flex-wrap gap-2">
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                onClick={() => chooseTab(item.id)}
+                className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${tab === item.id ? 'bg-accent text-on-accent shadow-sm' : 'bg-surface text-neutral-600 ring-1 ring-inset ring-neutral-200 hover:bg-neutral-50'}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {affected.length > 0 && (
+            <div
+              role="status"
+              className="ui-enter rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-900"
+            >
+              Existing bookings were kept but now fall outside the approved hours. Review them:
+              {affected.map((id) => (
+                <Link key={id} className="ml-2 underline" to={`/calendar?appointment=${id}`}>
+                  {id.slice(0, 8)}
+                </Link>
+              ))}
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
+              {error}
+            </p>
+          )}
+
+          {requests.isLoading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-40 animate-pulse rounded-2xl bg-surface" />
+              ))}
+            </div>
+          ) : requests.isError ? (
+            <Card className="p-6">
+              <p role="alert" className="text-sm text-danger-700">
+                Requests could not be loaded.
+              </p>
+              <Button variant="secondary" className="mt-3" onClick={() => void requests.refetch()}>
+                Retry
+              </Button>
+            </Card>
+          ) : items.length === 0 ? (
+            <Card className="grid place-items-center gap-2 p-12 text-center">
+              <Inbox size={28} className="text-neutral-300" aria-hidden="true" />
+              <p className="font-medium text-neutral-700">
+                {tab === 'pending' ? 'Nothing waiting for approval' : 'No requests in this view'}
+              </p>
+              <p className="text-sm text-neutral-500">
+                {tab === 'pending' && isAdmin ? 'New coach requests appear here and every admin is notified.' : ' '}
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {items.map((request) => (
+                <Card key={request.id} className="ui-enter p-5 sm:p-6">
+                  <article aria-label={`${request.label} from ${request.instructor_name}`} className="space-y-4">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">{request.label}</p>
+                        <h3 className="mt-1 font-semibold text-heading">{request.instructor_name}</h3>
+                        <p className="mt-0.5 text-xs text-neutral-500">
+                          Sent{' '}
+                          {new Date(request.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{' '}
+                          · coach time zone {request.instructor_timezone}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 self-start rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[request.status]}`}
+                      >
+                        {request.status === 'pending' && <Hourglass size={12} aria-hidden="true" />}
+                        {statusLabels[request.status]}
+                      </span>
+                    </div>
+
+                    <RequestDetails request={request} />
+
+                    {request.coach_note && (
+                      <p className="rounded-lg border-l-4 border-accent-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
+                        <span className="font-medium">Coach note:</span> {request.coach_note}
+                      </p>
+                    )}
+                    {request.review_note && (
+                      <p className="rounded-lg border-l-4 border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
+                        <span className="font-medium">Admin note:</span> {request.review_note}
+                        {request.reviewed_by_email ? ` — ${request.reviewed_by_email}` : ''}
+                      </p>
+                    )}
+
+                    {request.status === 'pending' && (
+                      <div className="flex flex-col gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
+                        {request.appointment_id && (
+                          <Link
+                            to={`/calendar?appointment=${request.appointment_id}`}
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-neutral-600 hover:bg-neutral-100"
+                          >
+                            View demo
+                          </Link>
+                        )}
+                        {isAdmin ? (
+                          <>
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => {
+                                setRejectTarget(request);
+                                setRejectNote('');
+                                setError('');
+                              }}
+                            >
+                              <X size={15} />
+                              Reject
+                            </Button>
+                            <Button disabled={busy} onClick={() => void approveRequest(request)}>
+                              <Check size={15} />
+                              Approve
+                            </Button>
+                          </>
+                        ) : (
+                          <Button variant="secondary" disabled={busy} onClick={() => void withdrawRequest(request)}>
+                            <Undo2 size={15} />
+                            Withdraw
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                </Card>
+              ))}
+              {(cursor || requests.currentData?.next_cursor) && (
+                <div className="flex justify-center gap-2">
+                  {cursor && (
+                    <Button variant="ghost" onClick={() => setCursor(undefined)}>
+                      Back to newest
+                    </Button>
+                  )}
+                  {requests.currentData?.next_cursor && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCursor(requests.currentData?.next_cursor ?? undefined)}
+                    >
+                      Older requests
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           )}
-        </div>
+        </>
       )}
 
       <Dialog
@@ -390,7 +431,7 @@ export function RequestsPage() {
         title="Reject this request?"
         description={
           rejectTarget
-            ? `${rejectTarget.instructor_name} will be emailed your note. Nothing changes in the schedule.`
+            ? `${rejectTarget.instructor_name} will be sent your note. Nothing changes in the schedule.`
             : undefined
         }
         confirmLabel="Reject request"

@@ -9,12 +9,14 @@ import { mockApi } from './mockApi';
  */
 const pages = [
   { name: 'dashboard', path: '/', ready: 'Upcoming demos' },
-  { name: 'approvals', path: '/requests', ready: 'Weekly availability change' },
+  { name: 'client-bookings', path: '/requests', ready: 'Isla Thompson' },
+  { name: 'approvals', path: '/requests?tab=changes', ready: 'Weekly availability change' },
   { name: 'availability', path: '/availability', ready: 'Coach country and time zone' },
   { name: 'team', path: '/team', ready: 'Sofia Laurent' },
   { name: 'appointments', path: '/appointments', ready: 'Maya Chen' },
   { name: 'settings', path: '/settings', ready: 'Demo class defaults' },
   { name: 'security', path: '/profile', ready: 'Two-step sign-in' },
+  { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for the academy' },
 ] as const;
 const themes = ['light', 'classic', 'dark'] as const;
 
@@ -89,6 +91,17 @@ test('sign-in page is accessible', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+for (const theme of themes) {
+  test(`notification panel looks right and is accessible (${theme})`, async ({ page }) => {
+    await open(page, '/', 'Upcoming demos', theme);
+    await page.getByRole('button', { name: 'Notifications, 2 unread' }).click();
+    const panel = page.getByRole('region', { name: 'Notifications' });
+    await expect(panel.getByText('New demo request')).toBeVisible();
+    await expect(panel).toHaveScreenshot(`notification-panel-${theme}.png`);
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+}
 
 test.describe('phone bottom sheets', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });

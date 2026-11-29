@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     VAPID_SUBJECT: str = ""
     # Prefix of human booking references such as TCA-4F7K2M.
     BOOKING_REFERENCE_PREFIX: str = Field(default="TCA", pattern=r"^[A-Z]{2,4}$")
+    # Public booking requests allowed per client IP address per hour.
+    PUBLIC_BOOKINGS_PER_IP_PER_HOUR: int = Field(default=20, ge=1, le=1000)
 
     MEILISEARCH_URL: str = "http://localhost:7700"
     MEILISEARCH_API_KEY: str = "local-development-only-change-before-deploying"

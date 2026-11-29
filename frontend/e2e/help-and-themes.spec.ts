@@ -20,7 +20,16 @@ async function mockWorkspace(page: import('@playwright/test').Page, user: typeof
       json: { ...user, theme_preference: (route.request().postDataJSON() as { theme: string }).theme },
     }),
   );
-  await page.route('**/api/v1/change-requests/pending-count', (route) => route.fulfill({ json: { pending: 0 } }));
+  await page.route('**/api/v1/change-requests/pending-count', (route) =>
+    route.fulfill({ json: { pending: 0, booking_requests: 0 } }),
+  );
+  await page.route('**/api/v1/notifications/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/unread-count')) return route.fulfill({ json: { unread: 0 } });
+    if (path.endsWith('/push/config'))
+      return route.fulfill({ json: { enabled: false, public_key: null, email_enabled: true } });
+    return route.fulfill({ json: [] });
+  });
   await page.route('**/api/v1/settings', (route) =>
     route.fulfill({
       json: { demo_duration_minutes: 60, slot_interval_minutes: 30, buffer_before_minutes: 0, buffer_after_minutes: 0 },

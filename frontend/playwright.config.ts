@@ -18,14 +18,26 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure', ...devices['Desktop Chrome'] },
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    // The app's service worker is for real devices; tests talk to the network directly.
+    serviceWorkers: 'block',
+    ...devices['Desktop Chrome'],
+  },
   // Approved images live next to the tests; they are generated in the Playwright Linux image only.
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   expect: {
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.002 },
   },
   projects: [
-    { name: 'e2e', testIgnore: '**/visual/**' },
+    {
+      name: 'e2e',
+      testIgnore: '**/visual/**',
+      // Full-stack steps (sign-in hashes passwords on purpose) can take a few seconds on a busy machine.
+      expect: { timeout: 15_000 },
+    },
     {
       name: 'visual',
       testDir: './e2e/visual',
@@ -33,6 +45,7 @@ export default defineConfig({
       expect: { timeout: 15_000 },
       use: {
         ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
         timezoneId: 'UTC',
         locale: 'en-US',
         deviceScaleFactor: 1,

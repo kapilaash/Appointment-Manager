@@ -4,6 +4,7 @@ import { AuthLayout } from '../../components/layout/AuthLayout';
 import { PasswordField } from '../../components/ui/PasswordField';
 import { isMfaChallenge, useLoginMutation, useLoginSecondStepMutation } from './api';
 import { formatLoginError } from './formatLoginError';
+import { SavedBookingLinks } from '../appointments/SavedBookingLinks';
 
 const inputClass =
   'block min-h-12 w-full rounded-xl border border-neutral-300 bg-surface py-3 text-base text-heading placeholder:text-neutral-500 shadow-sm transition focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15';
@@ -151,7 +152,7 @@ export const LoginPage: React.FC = () => {
         <>
           Forgot your password?{' '}
           <a href="/forgot-password" className={linkClass}>
-            Reset it by email
+            Reset it
           </a>
         </>
       }
@@ -200,6 +201,7 @@ export const LoginPage: React.FC = () => {
           {isLoading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <SavedBookingLinks />
     </AuthLayout>
   );
 };

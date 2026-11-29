@@ -44,6 +44,9 @@ export const baseApi = createApi({
     'DashboardStats',
     'ChangeRequests',
     'Security',
+    'Settings',
+    'Notifications',
+    'PushDevices',
   ],
   endpoints: () => ({}),
 });
