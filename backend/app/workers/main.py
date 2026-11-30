@@ -283,6 +283,11 @@ PLATFORM_TEXTS = {
         "{name} ({slug}) registered. Review it in the owner console.",
         "/owner/organizations?status=pending",
     ),
+    "platform.upgrade_requested": (
+        "Upgrade request",
+        "{name} would like the {plan} plan. {note}",
+        "/owner/organizations",
+    ),
     "platform.seat_request_submitted": (
         "Seat request",
         "{name} asked for more seats.",

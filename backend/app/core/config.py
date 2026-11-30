@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     DB_SET_ROLE: str = ""
     # Where new organisations and seat requests are announced (besides the bell).
     PLATFORM_OWNER_EMAIL: str = ""
+    # Razorpay (Premium subscriptions). Test keys start with rzp_test_. See docs/setup-razorpay.md.
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
     # Public booking requests allowed per client IP address per hour.
     PUBLIC_BOOKINGS_PER_IP_PER_HOUR: int = Field(default=20, ge=1, le=1000)
 

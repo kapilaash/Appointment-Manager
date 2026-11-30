@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from redis.exceptions import RedisError
-from sqlalchemy import func, select
+from sqlalchemy import func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import google, verification
@@ -244,7 +244,7 @@ async def _create_pending_organization(
             payload={"organization_id": str(organization.id)},
             processing_status="pending",
             attempt_count=0,
-            organization_id=None,
+            organization_id=null(),  # addressed to the platform owner
         )
     )
     return organization

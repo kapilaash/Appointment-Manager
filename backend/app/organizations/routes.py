@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import null, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -197,7 +197,8 @@ async def request_seats(
             payload={"organization_id": str(user.organization_id)},
             processing_status="pending",
             attempt_count=0,
-            organization_id=None,  # addressed to the platform owner
+            # Addressed to the platform owner: explicitly no organisation (not the default).
+            organization_id=null(),
         )
     )
     await db.commit()

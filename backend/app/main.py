@@ -18,6 +18,7 @@ from app.admin.routes import router as coach_admin_router
 from app.auth.account_routes import router as account_router
 from app.auth.routes import router as auth_router
 from app.auth.session_store import close_redis_client, get_redis_client
+from app.billing.routes import router as billing_router
 from app.core.logging import setup_logging
 from app.db.session import engine
 from app.notifications.routes import router as notifications_router
@@ -110,6 +111,7 @@ app.include_router(notifications_router)
 app.include_router(registration_router)
 app.include_router(organization_router)
 app.include_router(platform_router)
+app.include_router(billing_router)
 app.add_middleware(RequestMetricsMiddleware)
 app.mount("/metrics", make_asgi_app())
 
