@@ -86,8 +86,11 @@ async def purge_expired_records(db: AsyncSession, *, now: datetime | None = None
 async def run_purge(_ctx: dict[str, Any]) -> dict[str, int]:
     # Imported lazily so this module stays importable without a configured database.
     from app.db.session import AsyncSessionLocal
+    from app.tenancy import bypass_scope
 
     async with AsyncSessionLocal() as db:
+        # Housekeeping covers every organisation.
+        await bypass_scope(db)
         removed = await purge_expired_records(db)
     logger.info("maintenance_purge_completed", **removed)
     return removed

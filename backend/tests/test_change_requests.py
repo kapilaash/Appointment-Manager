@@ -12,14 +12,10 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import selectinload
 
-from app.auth.dependencies import get_current_user
-from app.db.session import get_db_session
 from app.main import app
 from app.scheduling import change_requests as cr
 from app.scheduling.models import (
@@ -30,34 +26,34 @@ from app.scheduling.models import (
     NotificationEvent,
     OutboxEvent,
 )
-from app.users.models import Instructor, User, UserRole
+from app.users.models import Instructor, User
 from app.workers import main as worker
+from tests.tenancy import (
+    act_as_member,
+    add_member,
+    in_organization,
+    make_organization,
+    make_user,
+    org_sessions,
+)
 
 
 @pytest.fixture
 async def world(sessions: async_sessionmaker[AsyncSession]) -> SimpleNamespace:
     """An admin, two coaches (Mon–Sun 08:00–20:00 UTC) and one confirmed demo next week."""
     async with sessions() as db:
-        admin = User(
-            email=f"admin-{uuid4()}@example.test",
-            password_hash="x",
-            role=UserRole.ADMIN,
-            full_name="Admin",
-        )
-        coach_user = User(
-            email=f"coach-{uuid4()}@example.test",
-            password_hash="x",
-            role=UserRole.INSTRUCTOR,
-            full_name="Coach One",
-        )
-        other_user = User(
-            email=f"other-{uuid4()}@example.test",
-            password_hash="x",
-            role=UserRole.INSTRUCTOR,
-            full_name="Coach Two",
-        )
+        await in_organization(db, None)
+        org = await make_organization(db, extra_coaches=10)
+        admin = make_user("admin")
+        coach_user = make_user("coach one")
+        other_user = make_user("coach two")
         db.add_all([admin, coach_user, other_user])
         await db.flush()
+        await add_member(db, org, admin, "admin")
+        await add_member(db, org, coach_user, "coach")
+        await add_member(db, org, other_user, "coach")
+        await db.commit()
+        await in_organization(db, org.id)
         coach = Instructor(
             user_id=coach_user.id, display_name="Coach One", timezone="UTC", country_code="GB"
         )
@@ -91,26 +87,10 @@ async def world(sessions: async_sessionmaker[AsyncSession]) -> SimpleNamespace:
         )
         db.add(appointment)
         await db.commit()
-    acting = SimpleNamespace(user=admin)
-
-    async def override_session() -> AsyncIterator[AsyncSession]:
-        async with sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_db_session] = override_session
-
-    async def override_user(db: AsyncSession = Depends(get_db_session)) -> User:
-        # Like production: the user is loaded in the request's own session, so route changes persist.
-        user = await db.scalar(
-            select(User)
-            .options(selectinload(User.instructor_profile))
-            .where(User.id == acting.user.id)
-        )
-        assert user is not None
-        return user
-
-    app.dependency_overrides[get_current_user] = override_user
+    acting = SimpleNamespace(user=admin, org=org)
+    act_as_member(sessions, acting)
     world = SimpleNamespace(
+        org=org,
         admin=admin,
         coach_user=coach_user,
         other_user=other_user,
@@ -119,7 +99,7 @@ async def world(sessions: async_sessionmaker[AsyncSession]) -> SimpleNamespace:
         appointment=appointment,
         demo_day=demo_day,
         acting=acting,
-        sessions=sessions,
+        sessions=org_sessions(sessions, org.id),
     )
     yield world
     app.dependency_overrides.clear()
@@ -443,11 +423,8 @@ async def test_submitted_request_emails_every_active_admin(world, client, monkey
         await worker._deliver_change_request_event(
             db, event_key=str(event.id), event_type=event.event_type, request_id=event.aggregate_id
         )
-        admins = (
-            await db.scalars(
-                select(User.email).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
-            )
-        ).all()
+        # Only this organisation's admins hear about it.
+        admins = [world.admin.email]
         records = (
             await db.scalars(
                 select(NotificationEvent).where(NotificationEvent.change_request_id == request_id)

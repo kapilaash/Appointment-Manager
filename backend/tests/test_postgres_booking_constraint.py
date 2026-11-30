@@ -10,8 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
+from app.organizations.models import Organization, Plan
 from app.scheduling.models import Appointment, Student
-from app.users.models import Instructor, User, UserRole
+from app.users.models import Instructor, User
 
 
 @pytest.fixture(scope="module")
@@ -45,21 +46,34 @@ def postgres_engine():
 def test_concurrent_overlapping_bookings_allow_exactly_one(postgres_engine) -> None:
     user_id, instructor_id, student_id = uuid4(), uuid4(), uuid4()
     with Session(postgres_engine) as session:
+        plan = Plan(code=f"free-{user_id.hex[:8]}", name="Free", max_admins=1, max_coaches=10)
+        session.add(plan)
+        session.flush()
+        org = Organization(name="Org", slug=f"org-{user_id.hex[:8]}", plan_id=plan.id)
+        session.add(org)
+        session.flush()
+        org_id = org.id
         session.add(
             User(
                 id=user_id,
                 email=f"admin-{user_id}@example.test",
                 password_hash="hash",
-                role=UserRole.ADMIN,
                 full_name="Admin",
             )
         )
         session.add(
-            Instructor(id=instructor_id, user_id=user_id, display_name="Coach", timezone="UTC")
+            Instructor(
+                id=instructor_id,
+                organization_id=org_id,
+                user_id=user_id,
+                display_name="Coach",
+                timezone="UTC",
+            )
         )
         session.add(
             Student(
                 id=student_id,
+                organization_id=org_id,
                 name="Student",
                 email=f"student-{student_id}@example.test",
                 timezone="UTC",
@@ -78,6 +92,7 @@ def test_concurrent_overlapping_bookings_allow_exactly_one(postgres_engine) -> N
                 session.add(
                     Appointment(
                         id=appointment_id,
+                        organization_id=org_id,
                         instructor_id=instructor_id,
                         student_id=student_id,
                         created_by=user_id,

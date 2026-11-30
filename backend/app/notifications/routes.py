@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_user_in_optional_organization
 from app.core.config import settings
 from app.db.session import get_db_session
 from app.notifications.delivery import PREFERENCE_KINDS
@@ -40,7 +40,7 @@ def _notification_out(item: Notification) -> dict:
 async def list_notifications(
     before: datetime | None = None,
     limit: int = Query(default=30, ge=1, le=100),
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_user_in_optional_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
     query = select(Notification).where(Notification.user_id == user.id)
@@ -56,7 +56,8 @@ async def list_notifications(
 
 @router.get("/unread-count")
 async def unread_count(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
+    user: User = Depends(get_user_in_optional_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, int]:
     count = await db.scalar(
         select(func.count(Notification.id)).where(
@@ -69,7 +70,7 @@ async def unread_count(
 @router.post("/{notification_id}/read", status_code=204)
 async def mark_read(
     notification_id: UUID,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_user_in_optional_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await db.execute(
@@ -86,7 +87,8 @@ async def mark_read(
 
 @router.post("/read-all", status_code=204)
 async def mark_all_read(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
+    user: User = Depends(get_user_in_optional_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await db.execute(
         update(Notification)
@@ -100,7 +102,7 @@ async def mark_all_read(
 
 
 @router.get("/push/config")
-async def push_config(_: User = Depends(get_current_user)) -> dict:
+async def push_config(_: User = Depends(get_user_in_optional_organization)) -> dict:
     return {
         "enabled": push_enabled(),
         "public_key": settings.VAPID_PUBLIC_KEY if push_enabled() else None,
@@ -155,7 +157,8 @@ def _device_label(request: Request) -> str:
 
 @router.get("/push/devices")
 async def list_devices(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
+    user: User = Depends(get_user_in_optional_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> list[dict]:
     rows = (
         await db.scalars(
@@ -171,7 +174,7 @@ async def list_devices(
 async def add_device(
     data: PushSubscriptionIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_user_in_optional_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
     if not push_enabled():
@@ -218,7 +221,7 @@ async def add_device(
 @router.delete("/push/devices/{device_id}", status_code=204)
 async def remove_device(
     device_id: UUID,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_user_in_optional_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     device = await db.scalar(
@@ -234,7 +237,8 @@ async def remove_device(
 
 @router.post("/push/test")
 async def send_test_push(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
+    user: User = Depends(get_user_in_optional_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, int]:
     """Send a test notification to every device of the signed-in person, right now."""
     if not push_enabled():
@@ -274,7 +278,9 @@ class PreferencesIn(BaseModel):
 
 
 @router.get("/preferences")
-async def get_preferences(user: User = Depends(get_current_user)) -> dict[str, bool]:
+async def get_preferences(
+    user: User = Depends(get_user_in_optional_organization),
+) -> dict[str, bool]:
     prefs = user.notification_prefs or {}
     return {kind: bool(prefs.get(kind, True)) for kind in PREFERENCE_KINDS}
 
@@ -282,7 +288,7 @@ async def get_preferences(user: User = Depends(get_current_user)) -> dict[str, b
 @router.put("/preferences")
 async def set_preferences(
     data: PreferencesIn,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_user_in_optional_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, bool]:
     user.notification_prefs = data.model_dump()

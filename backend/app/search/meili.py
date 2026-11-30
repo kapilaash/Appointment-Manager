@@ -66,7 +66,7 @@ async def ensure_appointment_index() -> None:
                 "instructor_name",
                 "booking_reference",
             ],
-            "filterableAttributes": ["instructor_id", "status"],
+            "filterableAttributes": ["organization_id", "instructor_id", "status"],
             "typoTolerance": {
                 "enabled": True,
                 "minWordSizeForTypos": {"oneTypo": 3, "twoTypos": 4},
@@ -96,11 +96,13 @@ async def delete_appointment_document(appointment_id: str) -> None:
 async def search_appointments(
     query: str,
     *,
+    organization_id: str,
     limit: int = 100,
     instructor_id: str | None = None,
     status: str | None = None,
 ) -> dict[str, Any]:
-    filters = []
+    # Every search is limited to one organisation's bookings.
+    filters = [f'organization_id = "{organization_id}"']
     if instructor_id:
         filters.append(f'instructor_id = "{instructor_id}"')
     if status:

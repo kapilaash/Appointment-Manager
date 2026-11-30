@@ -56,6 +56,16 @@ class SessionStore:
         return json.loads(data)
 
     @classmethod
+    async def update_session(cls, session_id: str, changes: dict[str, Any]) -> None:
+        """Merge values into a session without changing when it expires."""
+        redis = get_redis_client()
+        key = f"{cls.PREFIX}{session_id}"
+        data = await redis.get(key)
+        if not data:
+            return
+        await redis.set(key, json.dumps({**json.loads(data), **changes}), keepttl=True)
+
+    @classmethod
     async def validate_csrf(cls, session_id: str, csrf_token: str) -> bool:
         redis = get_redis_client()
         expected = await redis.get(f"{cls.CSRF_PREFIX}{session_id}")

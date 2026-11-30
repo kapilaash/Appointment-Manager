@@ -12,15 +12,12 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import Depends
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from app.auth.dependencies import get_current_user
 from app.core.config import settings
-from app.db.session import get_db_session
 from app.main import app
 from app.notifications import delivery, push
 from app.notifications.models import Notification, PushSubscription
@@ -32,8 +29,16 @@ from app.scheduling.models import (
     NotificationEvent,
     OutboxEvent,
 )
-from app.users.models import Instructor, User, UserRole
+from app.users.models import Instructor, User
 from app.workers import main as worker
+from tests.tenancy import (
+    act_as_member,
+    add_member,
+    in_organization,
+    make_organization,
+    make_user,
+    org_sessions,
+)
 
 ENDPOINT = "https://push.example.com/send/"
 _phones = itertools.count(1)
@@ -53,20 +58,16 @@ class AllowAll:
 async def world(sessions: async_sessionmaker[AsyncSession], monkeypatch) -> AsyncIterator:
     monkeypatch.setattr(routes, "get_redis_client", lambda: AllowAll())
     async with sessions() as db:
-        admin = User(
-            email=f"admin-{uuid4()}@example.test",
-            password_hash="x",
-            role=UserRole.ADMIN,
-            full_name="Admin",
-        )
-        coach_user = User(
-            email=f"coach-{uuid4()}@example.test",
-            password_hash="x",
-            role=UserRole.INSTRUCTOR,
-            full_name="Coach",
-        )
+        await in_organization(db, None)
+        org = await make_organization(db, name="Chess Org")
+        admin = make_user("admin")
+        coach_user = make_user("coach")
         db.add_all([admin, coach_user])
         await db.flush()
+        await add_member(db, org, admin, "admin")
+        await add_member(db, org, coach_user, "coach")
+        await db.commit()
+        await in_organization(db, org.id)
         coach = Instructor(
             user_id=coach_user.id,
             display_name="Coach Asha",
@@ -85,25 +86,15 @@ async def world(sessions: async_sessionmaker[AsyncSession], monkeypatch) -> Asyn
             for day in range(7)
         )
         await db.commit()
-    acting = SimpleNamespace(user=admin)
-
-    async def override_session() -> AsyncIterator[AsyncSession]:
-        async with sessions() as session:
-            yield session
-
-    async def override_user(db: AsyncSession = Depends(get_db_session)) -> User:
-        user = await db.scalar(
-            select(User)
-            .options(selectinload(User.instructor_profile))
-            .where(User.id == acting.user.id)
-        )
-        assert user is not None
-        return user
-
-    app.dependency_overrides[get_db_session] = override_session
-    app.dependency_overrides[get_current_user] = override_user
+    acting = SimpleNamespace(user=admin, org=org)
+    act_as_member(sessions, acting)
     yield SimpleNamespace(
-        admin=admin, coach_user=coach_user, coach=coach, acting=acting, sessions=sessions
+        org=org,
+        admin=admin,
+        coach_user=coach_user,
+        coach=coach,
+        acting=acting,
+        sessions=org_sessions(sessions, org.id),
     )
     app.dependency_overrides.clear()
 
@@ -167,6 +158,7 @@ def booking_body(world, starts: datetime, **student) -> dict:
 async def book(client, world, starts: datetime | None = None, **student) -> httpx.Response:
     return await client.post(
         "/api/v1/public/appointments",
+        params={"organization": world.org.slug},
         json=booking_body(world, starts or next_slot(), **student),
         headers={"Idempotency-Key": str(uuid4())},
     )
@@ -199,7 +191,7 @@ async def test_public_booking_is_a_request_that_holds_the_slot(world, client) ->
     assert response.status_code == 201, response.text
     receipt = response.json()
     assert receipt["status"] == "requested"
-    assert receipt["reference"].startswith("TCA-") and len(receipt["reference"]) == 10
+    assert receipt["reference"].startswith(f"{world.org.reference_prefix}-")  # per organisation
     assert receipt["status_token"] and receipt["hold_expires_at"]
     assert "student" not in receipt  # no contact data echoed publicly
 
@@ -215,7 +207,7 @@ async def test_public_booking_is_a_request_that_holds_the_slot(world, client) ->
     slots = (
         await client.get(
             f"/api/v1/public/instructors/{world.coach.id}/available-slots",
-            params={"start_date": local_day, "end_date": local_day},
+            params={"start_date": local_day, "end_date": local_day, "organization": world.org.slug},
         )
     ).json()["slots"]
     assert starts.isoformat().replace("+00:00", "Z") not in slots
@@ -228,6 +220,7 @@ async def test_public_booking_needs_a_valid_phone_but_not_an_email(world, client
     del no_phone["student"]["phone"]
     response = await client.post(
         "/api/v1/public/appointments",
+        params={"organization": world.org.slug},
         json=no_phone,
         headers={"Idempotency-Key": str(uuid4())},
     )

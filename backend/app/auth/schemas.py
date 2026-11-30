@@ -37,6 +37,10 @@ class MfaChallengeOut(BaseModel):
 class CoachInvitationOut(BaseModel):
     email: EmailStr
     expires_at: datetime
+    organization_name: str
+    role: str
+    # Existing accounts sign in and accept instead of registering again.
+    account_exists: bool
 
 
 class CoachRegistrationIn(CoachInvitationTokenIn):
@@ -125,17 +129,38 @@ class InstructorProfileResponse(BaseModel):
     is_available_for_booking: bool
 
 
+class OrganizationSummary(BaseModel):
+    """One organisation the person belongs to, and their role there."""
+
+    id: uuid.UUID
+    name: str
+    slug: str
+    status: str
+    role: str  # "admin" | "coach"
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     email: str
     full_name: str
-    role: UserRole
+    # Role in the active organisation; None when there is no active organisation.
+    role: UserRole | None = None
     is_active: bool
     theme_preference: ThemePreference | None = None
     mfa_enabled: bool = False
     instructor_profile: InstructorProfileResponse | None = None
+    is_platform_owner: bool = False
+    has_password: bool = True
+    google_linked: bool = False
+    # The organisation this session works in (may be pending or suspended) and all others.
+    organization: OrganizationSummary | None = None
+    organizations: list[OrganizationSummary] = []
+
+
+class SwitchOrganizationIn(BaseModel):
+    organization_id: uuid.UUID
 
 
 class PreferencesIn(BaseModel):

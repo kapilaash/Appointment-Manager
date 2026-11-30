@@ -19,8 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 # Register every model on Base.metadata so create_all builds the full schema.
 from app.auth import models as _auth_models  # noqa: F401
 from app.db.base import Base
+from app.db.rls import APP_ROLE, policy_statements, role_statements
 from app.notifications import models as _notification_models  # noqa: F401
+from app.organizations import models as _organization_models  # noqa: F401
 from app.scheduling import models as _scheduling_models  # noqa: F401
+from app.tenancy import use_application_role
 from app.users import models as _user_models  # noqa: F401
 
 
@@ -46,6 +49,10 @@ def database_url() -> str:
             ) WHERE (status IN ('confirmed', 'requested'))
         """)
         )
+        # The real isolation rules, with the app querying as a non-superuser (superusers
+        # would bypass row-level security).
+        for statement in [*role_statements(), *policy_statements()]:
+            connection.execute(text(statement))
     yield url
     Base.metadata.drop_all(sync_engine)
     sync_engine.dispose()
@@ -54,6 +61,7 @@ def database_url() -> str:
 @pytest.fixture
 async def sessions(database_url: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     engine = create_async_engine(make_url(database_url).set(drivername="postgresql+asyncpg"))
+    use_application_role(engine.sync_engine, APP_ROLE)
     maker = async_sessionmaker(engine, expire_on_commit=False)
     yield maker
     await engine.dispose()

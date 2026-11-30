@@ -17,10 +17,14 @@ from redis.exceptions import RedisError
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.auth import mfa
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import (
+    SESSION_ORG_KEY,
+    active_memberships,
+    choose_membership,
+    get_authenticated_user,
+)
 from app.auth.models import AccountToken
 from app.auth.notices import PASSWORD_CHANGED, queue_account_notice
 from app.auth.passwords import password_problem
@@ -33,9 +37,11 @@ from app.auth.schemas import (
     MessageResponse,
     MfaChallengeOut,
     MfaLoginIn,
+    OrganizationSummary,
     PasswordResetIn,
     PasswordResetRequestIn,
     PreferencesIn,
+    SwitchOrganizationIn,
     UserResponse,
 )
 from app.auth.session_store import SessionStore, get_redis_client
@@ -44,6 +50,9 @@ from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.core.security import hash_password, verify_password
 from app.db.session import get_db_session
+from app.organizations.models import MemberRole, Organization, OrganizationStatus
+from app.organizations.service import join_organization, require_seat
+from app.tenancy import bind_organization
 from app.users.models import Instructor, User, UserRole
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -118,12 +127,65 @@ def start_session_cookies(response: Response, session_id: str, csrf_token: str) 
     )
 
 
-async def _sign_in(response: Response, user: User) -> User:
+async def describe_user(
+    db: AsyncSession, user: User, preferred_org: str | None = None
+) -> UserResponse:
+    """The signed-in person, their organisations, and their role in the active one."""
+    memberships = await active_memberships(db, user.id)
+    chosen = choose_membership(memberships, preferred_org)
+    summaries = [
+        OrganizationSummary(
+            id=m.organization_id,
+            name=m.organization.name,
+            slug=m.organization.slug,
+            status=m.organization.status,
+            role=m.role,
+        )
+        for m in memberships
+    ]
+    profile = None
+    if chosen and chosen.organization.status == OrganizationStatus.ACTIVE.value:
+        await bind_organization(db, chosen.organization_id)
+        user.role = UserRole.from_membership(chosen.role)
+        user.organization_id = chosen.organization_id
+        profile = await db.scalar(select(Instructor).where(Instructor.user_id == user.id))
+    return UserResponse.model_validate(
+        {
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "is_active": user.is_active,
+            "theme_preference": user.theme_preference,
+            "mfa_enabled": user.mfa_enabled,
+            "is_platform_owner": user.is_platform_owner,
+            "role": user.role,
+            "instructor_profile": profile,
+            "has_password": bool(user.password_hash),
+            "google_linked": bool(user.google_sub),
+            "organization": next(
+                (item for item in summaries if chosen and item.id == chosen.organization_id),
+                None,
+            ),
+            "organizations": summaries,
+        }
+    )
+
+
+async def _sign_in(response: Response, user: User, db: AsyncSession) -> UserResponse:
+    """Start a session in the person's most recently used organisation."""
+    chosen = choose_membership(await active_memberships(db, user.id), None)
+    if chosen is not None:
+        chosen.last_used_at = datetime.now(UTC)
+        await db.commit()
     session_id, csrf_token = await SessionStore.create_session(
-        user_id=user.id, data={"email": user.email, "role": user.role.value}
+        user_id=user.id,
+        data={
+            "email": user.email,
+            SESSION_ORG_KEY: str(chosen.organization_id) if chosen else None,
+        },
     )
     start_session_cookies(response, session_id, csrf_token)
-    return user
+    return await describe_user(db, user, str(chosen.organization_id) if chosen else None)
 
 
 @router.post("/login", response_model=None)
@@ -147,13 +209,11 @@ async def login(
             detail="Too many sign-in attempts. Wait a little and try again.",
             headers={"Retry-After": str(failure_state.ip_retry_after)},
         )
-    stmt = select(User).options(selectinload(User.instructor_profile)).where(User.email == email)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
+    user = await db.scalar(select(User).where(User.email == email))
 
     password_valid = (
         await _run_password_work(verify_password, payload.password, user.password_hash)
-        if user
+        if user and user.password_hash
         else False
     )
     if not user or not password_valid:
@@ -188,7 +248,7 @@ async def login(
             ) from exc
         return MfaChallengeOut(mfa_token=challenge)
 
-    return UserResponse.model_validate(await _sign_in(response, user))
+    return await _sign_in(response, user, db)
 
 
 async def _record_failed_attempt(
@@ -251,11 +311,7 @@ async def login_second_step(
         if not raw:
             raise expired
         challenge = json.loads(raw)
-        user = await db.scalar(
-            select(User)
-            .options(selectinload(User.instructor_profile))
-            .where(User.id == UUID(challenge["user_id"]))
-        )
+        user = await db.scalar(select(User).where(User.id == UUID(challenge["user_id"])))
         if user is None or not user.is_active or not user.mfa_enabled:
             await redis.delete(key)
             raise expired
@@ -276,14 +332,14 @@ async def login_second_step(
         await redis.delete(key)
     except RedisError as exc:
         raise HTTPException(503, "Sign-in is temporarily unavailable. Try again shortly.") from exc
-    return await _sign_in(response, user)
+    return await _sign_in(response, user, db)
 
 
 @router.post("/logout", response_model=MessageResponse)
 async def logout(
     response: Response,
     chess_session_id: str | None = Cookie(default=None, alias=settings.SESSION_COOKIE_NAME),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(get_authenticated_user),
 ):
     if chess_session_id:
         await SessionStore.destroy_session(chess_session_id)
@@ -294,19 +350,73 @@ async def logout(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_my_profile(current_user: User = Depends(get_current_user)):
-    return current_user
+async def get_my_profile(
+    request: Request,
+    current_user: User = Depends(get_authenticated_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> UserResponse:
+    return await describe_user(db, current_user, request.state.session_org_id)
 
 
 @router.put("/me/preferences", response_model=UserResponse)
 async def update_my_preferences(
     payload: PreferencesIn,
-    current_user: User = Depends(get_current_user),
+    request: Request,
+    current_user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
-):
+) -> UserResponse:
     current_user.theme_preference = payload.theme
     await db.commit()
-    return current_user
+    return await describe_user(db, current_user, request.state.session_org_id)
+
+
+@router.post("/me/organization", response_model=UserResponse)
+async def switch_organization(
+    payload: SwitchOrganizationIn,
+    request: Request,
+    current_user: User = Depends(get_authenticated_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> UserResponse:
+    """Work in another organisation the person belongs to."""
+    membership = next(
+        (
+            m
+            for m in await active_memberships(db, current_user.id)
+            if m.organization_id == payload.organization_id
+        ),
+        None,
+    )
+    if membership is None:
+        raise HTTPException(404, "You are not a member of that organisation")
+    membership.last_used_at = datetime.now(UTC)
+    await db.commit()
+    await SessionStore.update_session(
+        request.state.session_id, {SESSION_ORG_KEY: str(membership.organization_id)}
+    )
+    return await describe_user(db, current_user, str(membership.organization_id))
+
+
+async def _usable_invitation(
+    db: AsyncSession, raw_token: str, *, lock: bool = False
+) -> AccountToken:
+    query = select(AccountToken).where(
+        AccountToken.token_hash == token_digest(raw_token),
+        AccountToken.purpose == "coach_invitation",
+        AccountToken.consumed_at.is_(None),
+        AccountToken.revoked_at.is_(None),
+        AccountToken.expires_at > datetime.now(UTC),
+    )
+    token = await db.scalar(query.with_for_update() if lock else query)
+    organization = await db.get(Organization, token.organization_id) if token else None
+    if token is None or organization is None:
+        raise HTTPException(
+            status_code=400, detail="Invitation is invalid, expired, or already used"
+        )
+    if organization.status != OrganizationStatus.ACTIVE.value:
+        raise HTTPException(
+            status_code=400, detail="This organisation is not accepting new members"
+        )
+    return token
 
 
 @router.post("/coach-invitation/validate", response_model=CoachInvitationOut)
@@ -314,76 +424,95 @@ async def validate_coach_invitation(
     payload: CoachInvitationTokenIn,
     db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, object]:
-    now = datetime.now(UTC)
-    token = await db.scalar(
-        select(AccountToken).where(
-            AccountToken.token_hash == token_digest(payload.token),
-            AccountToken.purpose == "coach_invitation",
-            AccountToken.consumed_at.is_(None),
-            AccountToken.revoked_at.is_(None),
-            AccountToken.expires_at > now,
-        )
-    )
-    if token is None:
-        raise HTTPException(
-            status_code=400, detail="Invitation is invalid, expired, or already used"
-        )
-    return {"email": token.email, "expires_at": token.expires_at}
+    token = await _usable_invitation(db, payload.token)
+    organization = await db.get(Organization, token.organization_id)
+    assert organization is not None
+    return {
+        "email": token.email,
+        "expires_at": token.expires_at,
+        "organization_name": organization.name,
+        "role": token.role or "coach",
+        "account_exists": bool(
+            await db.scalar(select(User.id).where(User.email == token.email.strip().lower()))
+        ),
+    }
 
 
 @router.post("/coach-register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register_coach(
     payload: CoachRegistrationIn,
+    response: Response,
     db: AsyncSession = Depends(get_db_session),
-) -> User:
-    now = datetime.now(UTC)
-    token = await db.scalar(
-        select(AccountToken)
-        .where(
-            AccountToken.token_hash == token_digest(payload.token),
-            AccountToken.purpose == "coach_invitation",
-            AccountToken.consumed_at.is_(None),
-            AccountToken.revoked_at.is_(None),
-            AccountToken.expires_at > now,
-        )
-        .with_for_update()
-    )
-    if token is None:
-        raise HTTPException(
-            status_code=400, detail="Invitation is invalid, expired, or already used"
-        )
-
+) -> UserResponse:
+    """Create an account from an invitation and join the organisation (admin or coach)."""
+    token = await _usable_invitation(db, payload.token, lock=True)
+    organization = await db.get(Organization, token.organization_id)
+    assert organization is not None
     email = token.email.strip().lower()
     if await db.scalar(select(User.id).where(User.email == email)):
-        raise HTTPException(status_code=409, detail="An account already exists for this invitation")
-
+        raise HTTPException(
+            status_code=409,
+            detail="You already have an account. Sign in and open the invitation link again to join.",
+        )
+    role = token.role or MemberRole.COACH.value
+    await require_seat(db, organization, role, counting_invite=True)
     user = User(
         email=email,
         password_hash=await _run_password_work(hash_password, payload.password),
-        role=UserRole.INSTRUCTOR,
         full_name=payload.full_name,
         is_active=True,
+        # The invitation link reached this inbox, which proves the address.
+        email_verified_at=datetime.now(UTC),
     )
     db.add(user)
     try:
         await db.flush()
-        instructor = Instructor(
-            user_id=user.id,
+        await join_organization(
+            db,
+            user=user,
+            organization=organization,
+            role=role,
             display_name=payload.display_name,
             timezone=payload.timezone,
             country_code=payload.country_code,
-            is_available_for_booking=True,
         )
-        db.add(instructor)
-        user.instructor_profile = instructor
-        token.consumed_at = now
+        token.consumed_at = datetime.now(UTC)
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
         raise HTTPException(
             status_code=409, detail="An account already exists for this invitation"
         ) from exc
-    return user
+    return await _sign_in(response, user, db)
+
+
+@router.post("/invitations/accept", response_model=UserResponse)
+async def accept_invitation(
+    payload: CoachInvitationTokenIn,
+    request: Request,
+    current_user: User = Depends(get_authenticated_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> UserResponse:
+    """An existing account joins another organisation through its invitation."""
+    token = await _usable_invitation(db, payload.token, lock=True)
+    if token.email.strip().lower() != current_user.email:
+        raise HTTPException(
+            403, "This invitation was sent to a different email address than the one you use."
+        )
+    organization = await db.get(Organization, token.organization_id)
+    assert organization is not None
+    role = token.role or MemberRole.COACH.value
+    await require_seat(db, organization, role, counting_invite=True)
+    membership = await join_organization(
+        db, user=current_user, organization=organization, role=role
+    )
+    membership.last_used_at = datetime.now(UTC)
+    token.consumed_at = datetime.now(UTC)
+    await db.commit()
+    await SessionStore.update_session(
+        request.state.session_id, {SESSION_ORG_KEY: str(organization.id)}
+    )
+    return await describe_user(db, current_user, str(organization.id))
 
 
 RESET_PURPOSES = ("password_reset", "coach_password_reset")
@@ -510,5 +639,5 @@ async def request_password_reset(
         logger.warning("password_reset_email_failed", error_type=type(exc).__name__)
         return MessageResponse(message=message)
 
-    logger.info("password_reset_email_sent", role=user.role.value)
+    logger.info("password_reset_email_sent")
     return MessageResponse(message=message)

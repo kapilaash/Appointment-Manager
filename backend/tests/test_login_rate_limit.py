@@ -18,8 +18,6 @@ from app.auth.rate_limit import (
     record_login_failure,
 )
 from app.auth.schemas import LoginRequest
-from app.auth.session_store import SessionStore
-from app.users.models import UserRole
 
 
 class FakePipeline:
@@ -88,6 +86,9 @@ class FakeDatabase:
 
     async def execute(self, _statement: Any) -> FakeResult:
         return FakeResult(self.user)
+
+    async def scalar(self, _statement: Any) -> Any:
+        return self.user
 
 
 def request_from(ip: str) -> Request:
@@ -176,7 +177,6 @@ async def test_valid_credentials_can_recover_an_email_limited_account(
         email="coach@example.com",
         password_hash="not-used-by-test",
         full_name="Coach",
-        role=UserRole.ADMIN,
         is_active=True,
         theme_preference=None,
         mfa_enabled=False,
@@ -185,12 +185,13 @@ async def test_valid_credentials_can_recover_an_email_limited_account(
     monkeypatch.setattr(auth_routes, "get_redis_client", lambda: redis)
     monkeypatch.setattr(auth_routes, "verify_password", lambda *_args: True)
 
-    async def create_session(*, user_id: Any, data: dict[str, Any]) -> tuple[str, str]:
-        assert user_id == user.id
-        assert data["role"] == "admin"
-        return "session-value", "csrf-value"
+    async def sign_in(response: Response, signed_in: Any, _db: Any) -> Any:
+        # Organisation choice is covered elsewhere; here only the session cookie matters.
+        assert signed_in is user
+        auth_routes.start_session_cookies(response, "session-value", "csrf-value")
+        return signed_in
 
-    monkeypatch.setattr(SessionStore, "create_session", create_session)
+    monkeypatch.setattr(auth_routes, "_sign_in", sign_in)
     response = Response()
 
     result = await auth_routes.login(

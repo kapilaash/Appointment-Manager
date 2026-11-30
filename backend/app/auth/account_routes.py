@@ -9,7 +9,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import mfa
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_authenticated_user
 from app.auth.models import AccountToken
 from app.auth.notices import (
     MFA_DISABLED,
@@ -67,7 +67,7 @@ async def _confirm_password(request: Request, user: User, password: str) -> None
 async def change_password(
     payload: PasswordChangeIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
     session_id: str | None = Cookie(default=None, alias=settings.SESSION_COOKIE_NAME),
 ) -> None:
@@ -101,7 +101,7 @@ async def change_password(
 
 
 @router.post("/mfa/setup", response_model=MfaSetupOut)
-async def start_mfa_setup(user: User = Depends(get_current_user)) -> MfaSetupOut:
+async def start_mfa_setup(user: User = Depends(get_authenticated_user)) -> MfaSetupOut:
     """Create a new authenticator secret; it is only saved once the user proves it works."""
     if user.mfa_enabled:
         raise HTTPException(409, "Two-step sign-in is already on.")
@@ -118,7 +118,7 @@ async def start_mfa_setup(user: User = Depends(get_current_user)) -> MfaSetupOut
 @router.post("/mfa/enable", response_model=RecoveryCodesOut)
 async def enable_mfa(
     payload: MfaCodeIn,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> RecoveryCodesOut:
     redis = get_redis_client()
@@ -148,7 +148,7 @@ async def enable_mfa(
 async def disable_mfa(
     payload: MfaDisableIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     if not user.mfa_enabled:
@@ -170,7 +170,7 @@ async def disable_mfa(
 async def regenerate_recovery_codes(
     payload: PasswordConfirmIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> RecoveryCodesOut:
     if not user.mfa_enabled:
@@ -184,7 +184,7 @@ async def regenerate_recovery_codes(
 
 
 @router.get("/security")
-async def security_overview(user: User = Depends(get_current_user)) -> dict:
+async def security_overview(user: User = Depends(get_authenticated_user)) -> dict:
     return {
         "mfa_enabled": user.mfa_enabled,
         "mfa_enabled_at": user.mfa_enabled_at.isoformat() if user.mfa_enabled_at else None,

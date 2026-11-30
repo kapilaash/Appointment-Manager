@@ -8,14 +8,18 @@ from sqlalchemy import select
 from app.auth.notices import MFA_DISABLED, PASSWORD_CHANGED, queue_account_notice
 from app.auth.passwords import password_problem
 from app.auth.session_store import SessionStore
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import AsyncSessionLocal
-from app.users.models import Instructor, User, UserRole
+from app.organizations.models import Organization
+from app.organizations.service import audit, join_organization
+from app.tenancy import bypass_scope
+from app.users.models import User
 
 
 @click.group()
 def cli():
-    """Administrative CLI commands for Chess Academy Platform."""
+    """Administrative commands for Infinity Scheduler."""
 
 
 @cli.command()
@@ -24,38 +28,93 @@ def cli():
     "--password", prompt=True, hide_input=True, confirmation_prompt=True, help="Admin Password"
 )
 @click.option("--name", default="Super Admin", help="Full Name")
-def seed_admin(email, password, name):
-    """Seed or update the default administrator user safely."""
+@click.option(
+    "--organization",
+    "organization_slug",
+    default=None,
+    help="Organisation web name (defaults to DEFAULT_ORGANIZATION_SLUG)",
+)
+def seed_admin(email, password, name, organization_slug):
+    """Create or reset an organisation administrator (emergency access or first setup)."""
     if not _password_ok(password, email):
         return
 
     async def _seed():
         async with AsyncSessionLocal() as session:
-            stmt = select(User).where(User.email == email.strip().lower())
-            result = await session.execute(stmt)
-            user = result.scalar_one_or_none()
-
+            await bypass_scope(session)
+            slug = organization_slug or settings.DEFAULT_ORGANIZATION_SLUG
+            organization = await session.scalar(
+                select(Organization).where(Organization.slug == slug)
+            )
+            if organization is None:
+                click.secho(f"No organisation with web name {slug!r}.", fg="red")
+                return
+            user = await session.scalar(select(User).where(User.email == email.strip().lower()))
             if user:
                 click.echo(f"User {email} exists. Updating password and ensuring admin role.")
                 user.password_hash = hash_password(password)
-                user.role = UserRole.ADMIN
                 user.is_active = True
                 user.full_name = name
             else:
-                click.echo(f"Creating new Admin user: {email}")
+                click.echo(f"Creating new admin user: {email}")
                 user = User(
                     email=email.strip().lower(),
                     password_hash=hash_password(password),
-                    role=UserRole.ADMIN,
                     full_name=name,
                     is_active=True,
+                    email_verified_at=datetime.now(UTC),
                 )
                 session.add(user)
-
+                await session.flush()
+            await join_organization(session, user=user, organization=organization, role="admin")
+            audit(
+                session,
+                "member.admin_seeded",
+                actor=None,
+                organization_id=organization.id,
+                email=user.email,
+            )
             await session.commit()
-            click.secho(f"Successfully configured administrator {email}", fg="green")
+            click.secho(f"{email} is an administrator of {organization.name}", fg="green")
 
     asyncio.run(_seed())
+
+
+@cli.command("create-platform-owner")
+@click.option(
+    "--email", prompt="Owner Email", help="A separate account just for running the platform"
+)
+@click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+@click.option("--name", default="Platform owner", help="Full Name")
+def create_platform_owner(email, password, name):
+    """Create (or reset) the Infinity Scheduler owner account that approves organisations."""
+    if not _password_ok(password, email):
+        return
+
+    async def _create():
+        async with AsyncSessionLocal() as session:
+            user = await session.scalar(select(User).where(User.email == email.strip().lower()))
+            if user is None:
+                user = User(
+                    email=email.strip().lower(),
+                    full_name=name,
+                    is_active=True,
+                    email_verified_at=datetime.now(UTC),
+                )
+                session.add(user)
+            user.password_hash = hash_password(password)
+            user.is_platform_owner = True
+            user.is_active = True
+            await session.flush()
+            audit(session, "platform_owner.created", actor=None, email=user.email)
+            await session.commit()
+            click.secho(
+                f"{email} is a platform owner. Sign in, then turn on two-step sign-in "
+                "(required in production).",
+                fg="green",
+            )
+
+    asyncio.run(_create())
 
 
 @cli.command()
@@ -154,34 +213,42 @@ async def _sign_out_everywhere(user: User) -> None:
     default="Asia/Kolkata",
     help="Timezone identifier (e.g. Asia/Kolkata, America/New_York)",
 )
-def create_instructor(email, password, name, timezone):
-    """Create a new instructor user with linked instructor profile."""
+def create_instructor(email, password, name, timezone, organization_slug=None):
+    """Create a coach account with a profile in an organisation."""
 
     async def _create():
         async with AsyncSessionLocal() as session:
-            stmt = select(User).where(User.email == email.strip().lower())
-            result = await session.execute(stmt)
-            if result.scalar_one_or_none():
+            await bypass_scope(session)
+            if await session.scalar(select(User).where(User.email == email.strip().lower())):
                 click.secho(f"Error: User with email {email} already exists.", fg="red")
                 return
-
+            slug = organization_slug or settings.DEFAULT_ORGANIZATION_SLUG
+            organization = await session.scalar(
+                select(Organization).where(Organization.slug == slug)
+            )
+            if organization is None:
+                click.secho(f"No organisation with web name {slug!r}.", fg="red")
+                return
             user = User(
                 email=email.strip().lower(),
                 password_hash=hash_password(password),
-                role=UserRole.INSTRUCTOR,
                 full_name=name,
                 is_active=True,
+                email_verified_at=datetime.now(UTC),
             )
             session.add(user)
             await session.flush()
-
-            instructor = Instructor(
-                user_id=user.id, display_name=name, timezone=timezone, is_available_for_booking=True
+            await join_organization(
+                session,
+                user=user,
+                organization=organization,
+                role="coach",
+                display_name=name,
+                timezone=timezone,
             )
-            session.add(instructor)
             await session.commit()
             click.secho(
-                f"Successfully created instructor {name} ({email}) with timezone {timezone}",
+                f"Successfully created coach {name} ({email}) in {organization.name}",
                 fg="green",
             )
 

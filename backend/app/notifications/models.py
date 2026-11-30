@@ -15,13 +15,21 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import conv
 
-from app.db.base import Base, UUIDPrimaryKeyMixin
+from app.db.base import CURRENT_ORGANIZATION, Base, UUIDPrimaryKeyMixin
 
 
 class Notification(Base, UUIDPrimaryKeyMixin):
     """One entry in a staff member's in-app notification bell (the reliable record; push is the alert)."""
 
     __tablename__ = "notifications"
+    # The organisation the alert concerns; empty for platform-owner alerts.
+    organization_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+        server_default=CURRENT_ORGANIZATION,
+    )
     user_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )

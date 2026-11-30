@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.session import get_db_session
 from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
+from app.organizations.access import coach_active
 from app.scheduling import bookings
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment
@@ -63,8 +64,7 @@ class PushSubscriptionIn(BaseModel):
 
 async def _coach_still_available(db: AsyncSession, appointment: Appointment) -> None:
     coach = await db.get(Instructor, appointment.instructor_id)
-    coach_user = await db.get(User, coach.user_id) if coach else None
-    if coach_user is None or not coach_user.is_active:
+    if coach is None or not await coach_active(db, coach):
         raise HTTPException(409, "This coach is no longer active. Decline the request instead.")
 
 

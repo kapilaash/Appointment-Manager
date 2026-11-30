@@ -16,7 +16,8 @@ def appointment_document(
 ) -> dict[str, Any]:
     return {
         "id": str(appointment.id),
-        "booking_reference": str(appointment.id),
+        "organization_id": str(appointment.organization_id),
+        "booking_reference": appointment.reference,
         "instructor_id": str(appointment.instructor_id),
         "instructor_name": instructor.display_name,
         "student_name": student.name if student else "",

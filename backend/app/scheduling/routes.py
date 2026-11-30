@@ -23,6 +23,9 @@ from app.db.session import get_db_session
 from app.notifications import booking_texts as booking_events
 from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
+from app.organizations.access import coach_active, coach_is_active_here
+from app.organizations.models import Organization
+from app.organizations.public import public_organization
 from app.scheduling import bookings
 from app.scheduling import change_requests as cr
 from app.scheduling.academy_settings import load_academy_settings
@@ -38,9 +41,11 @@ from app.scheduling.models import (
     NotificationEvent,
     OutboxEvent,
     Student,
+    new_booking_reference,
 )
 from app.search.meili import SearchUnavailable
 from app.search.meili import search_appointments as search_appointment_documents
+from app.tenancy import current_organization_id
 from app.users.models import Instructor, User, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["Scheduling"])
@@ -267,8 +272,7 @@ async def _slots(
 ) -> list[datetime]:
     if last < first or (last - first).days > 90:
         raise HTTPException(422, "Date range must be between 0 and 90 days")
-    coach_user = await db.get(User, coach.user_id)
-    if not coach.is_available_for_booking or coach_user is None or not coach_user.is_active:
+    if not coach.is_available_for_booking or not await coach_active(db, coach):
         return []
     config = await _academy_settings(db)
     zone = ZoneInfo(coach.timezone)
@@ -635,7 +639,7 @@ async def get_profile(
         "id": str(user.id),
         "email": user.email,
         "full_name": user.full_name,
-        "role": user.role.value,
+        "role": user.role.value if user.role else None,
         "display_name": profile.display_name if profile else user.full_name,
         "country_code": profile.country_code if profile else None,
         "timezone": profile.timezone if profile else "UTC",
@@ -657,7 +661,8 @@ async def update_scheduling_settings(
     db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, Any]:
     for key, value in data.model_dump(exclude_none=True).items():
-        setting = await db.get(AcademySetting, key)
+        # Row-level security limits this to the admin's organisation.
+        setting = await db.scalar(select(AcademySetting).where(AcademySetting.key == key))
         if setting is None:
             db.add(AcademySetting(key=key, value=str(value)))
         else:
@@ -711,7 +716,7 @@ async def update_profile(
         "id": str(user.id),
         "email": user.email,
         "full_name": user.full_name,
-        "role": user.role.value,
+        "role": user.role.value if user.role else None,
         "display_name": profile.display_name if profile else user.full_name,
         "country_code": profile.country_code if profile else None,
         "timezone": profile.timezone if profile else data.timezone,
@@ -725,7 +730,7 @@ async def list_instructors(
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
 ) -> list[dict]:
     query = (
-        select(Instructor, User)
+        select(Instructor, User, coach_is_active_here().label("active"))
         .join(User, Instructor.user_id == User.id)
         .order_by(Instructor.display_name)
     )
@@ -740,11 +745,11 @@ async def list_instructors(
             "timezone": i.timezone,
             "country_code": i.country_code,
             "meeting_url": i.meeting_url,
-            "is_available_for_booking": i.is_available_for_booking and u.is_active,
+            "is_available_for_booking": i.is_available_for_booking and active,
             "email": u.email,
-            "is_active": u.is_active,
+            "is_active": active,
         }
-        for i, u in rows
+        for i, u, active in rows
     ]
 
 
@@ -781,14 +786,16 @@ async def _enforce_public_rate_limit(
 
 @router.get("/public/instructors")
 async def public_booking_instructors(
-    request: Request, db: AsyncSession = Depends(get_db_session)
+    request: Request,
+    _org: Organization = Depends(public_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> list[dict[str, str]]:
     await _enforce_public_rate_limit(request, scope="instructors", limit=120, window_seconds=60)
     rows = (
         await db.execute(
             select(Instructor, User)
             .join(User, User.id == Instructor.user_id)
-            .where(Instructor.is_available_for_booking.is_(True), User.is_active.is_(True))
+            .where(Instructor.is_available_for_booking.is_(True), coach_is_active_here())
             .order_by(Instructor.display_name)
         )
     ).all()
@@ -801,14 +808,22 @@ async def public_booking_instructors(
 
 @router.get("/public/booking-settings")
 async def public_booking_settings(
-    request: Request, db: AsyncSession = Depends(get_db_session)
+    request: Request,
+    org: Organization = Depends(public_organization),
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, Any]:
     await _enforce_public_rate_limit(request, scope="settings", limit=120, window_seconds=60)
     config = await _academy_settings(db)
     return {
+        "organization": {
+            "name": org.name,
+            "slug": org.slug,
+            "timezone": org.timezone,
+            "country_code": org.country_code,
+        },
         "demo_duration_minutes": config["demo_duration_minutes"],
         "request_hold_hours": config["request_hold_hours"],
-        "academy_contact_phone": config["academy_contact_phone"] or None,
+        "academy_contact_phone": config["academy_contact_phone"] or org.contact_phone or None,
         "email_enabled": settings.EMAIL_ENABLED,
         "push_public_key": settings.VAPID_PUBLIC_KEY if push_enabled() else None,
     }
@@ -821,6 +836,7 @@ async def public_available_slots(
     start_date: date,
     end_date: date,
     duration_minutes: int | None = Query(default=None, ge=15, le=180),
+    _org: Organization = Depends(public_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
     await _enforce_public_rate_limit(request, scope="slots", limit=120, window_seconds=60)
@@ -832,7 +848,7 @@ async def public_available_slots(
         .where(
             Instructor.id == instructor_id,
             Instructor.is_available_for_booking.is_(True),
-            User.is_active.is_(True),
+            coach_is_active_here(),
         )
     )
     if coach is None:
@@ -1159,7 +1175,7 @@ async def _create_booking(
         .where(
             Instructor.id == data.instructor_id,
             Instructor.is_available_for_booking.is_(True),
-            User.is_active.is_(True),
+            coach_is_active_here(),
         )
     )
     if coach is None:
@@ -1187,7 +1203,9 @@ async def _create_booking(
         hold_hours = (await _academy_settings(db))["request_hold_hours"]
         # Never hold past the class itself.
         hold_until = min(datetime.now(UTC) + timedelta(hours=hold_hours), start)
+    organization = await db.get(Organization, current_organization_id(db))
     appointment = Appointment(
+        reference=new_booking_reference(organization.reference_prefix if organization else None),
         instructor_id=coach.id,
         student_id=student.id,
         created_by=creator_id,
@@ -1240,6 +1258,7 @@ async def public_book_demo(
     data: PublicBookingIn,
     request: Request,
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    _org: Organization = Depends(public_organization),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict:
     # Many families share one public IP (mobile carriers, schools), so the per-address limit is
@@ -1367,6 +1386,7 @@ async def search_appointments_route(
     try:
         result = await search_appointment_documents(
             query,
+            organization_id=str(user.organization_id),
             limit=100,
             instructor_id=instructor_id,
             status=data.status or None,
@@ -1684,7 +1704,7 @@ async def availability_overview(
             await db.execute(
                 select(Instructor)
                 .join(User, User.id == Instructor.user_id)
-                .where(User.is_active.is_(True), Instructor.is_available_for_booking.is_(True))
+                .where(coach_is_active_here(), Instructor.is_available_for_booking.is_(True))
                 .order_by(Instructor.display_name)
             )
         )
@@ -1841,7 +1861,7 @@ async def dashboard_summary(
             await db.scalar(
                 select(func.count(Instructor.id))
                 .join(User, User.id == Instructor.user_id)
-                .where(User.is_active.is_(True))
+                .where(coach_is_active_here())
             )
             or 0
         )

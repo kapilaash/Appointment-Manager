@@ -28,13 +28,15 @@ from app.observability.error_tracking import (
     configure_error_tracking,
     worker_span,
 )
+from app.organizations.access import active_admins, member_active
 from app.scheduling import bookings
 from app.scheduling import change_requests as cr
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment, ChangeRequest, NotificationEvent, OutboxEvent
 from app.search.indexing import rebuild_appointment_index, sync_appointment
 from app.search.meili import SEARCH_EVENT_TYPE, ensure_appointment_index
-from app.users.models import Instructor, User, UserRole
+from app.tenancy import BYPASS_KEY, bind_organization, current_organization_id
+from app.users.models import Instructor, User
 from app.workers.maintenance import run_purge
 from app.workers.metrics import (
     record_worker_failure,
@@ -49,6 +51,17 @@ from app.workers.metrics import (
 )
 
 configure_error_tracking()
+
+
+def _trusted_session() -> Any:
+    """The worker serves every organisation: its sessions start in cross-organisation mode.
+
+    Delivery narrows to one organisation with bind_organization() before touching its data.
+    """
+    session = AsyncSessionLocal()
+    session.info[BYPASS_KEY] = True
+    return session
+
 
 logger = structlog.get_logger(__name__)
 
@@ -199,7 +212,7 @@ async def _deliver_change_request_event(
         people = await _active_admins(db)
         alert = Alert(CHANGE_REQUESTS, "Approval needed", f"{coach_name}: {label}", "/requests")
     elif event_type == cr.REVIEWED_EVENT:
-        people = [coach_user] if coach_user and coach_user.is_active else []
+        people = await _coach_here(db, coach_user)
         outcome = "approved" if request.status == cr.APPROVED else "not approved"
         alert = Alert(CHANGE_REQUESTS, f"Request {outcome}", label, "/my-requests")
     else:
@@ -264,13 +277,17 @@ async def _deliver_account_event(db: Any, *, event_key: str, event_type: str, us
 
 
 async def _active_admins(db: Any) -> list[User]:
-    return list(
-        (
-            await db.scalars(
-                select(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
-            )
-        ).all()
-    )
+    """Admins of the organisation this event belongs to."""
+    organization_id = current_organization_id(db)
+    return await active_admins(db, organization_id) if organization_id else []
+
+
+async def _coach_here(db: Any, coach_user: User | None) -> list[User]:
+    """The coach, if still active in this organisation."""
+    organization_id = current_organization_id(db)
+    if coach_user is None or organization_id is None:
+        return []
+    return [coach_user] if await member_active(db, coach_user.id, organization_id) else []
 
 
 async def _deliver_booking_event(
@@ -324,9 +341,7 @@ async def _deliver_booking_event(
         staff = (
             await _active_admins(db)
             if event_type in (texts.REQUESTED, texts.EXPIRED)
-            else [coach_user]
-            if coach_user and coach_user.is_active
-            else []
+            else await _coach_here(db, coach_user)
         )
         await alert_users(
             db,
@@ -421,7 +436,7 @@ async def _deliver_booking_event(
 async def _process_outbox(ctx: dict[str, Any]) -> int:
     processed = 0
     for _ in range(25):
-        async with AsyncSessionLocal() as db:
+        async with _trusted_session() as db:
             async with db.begin():
                 event = await db.scalar(
                     select(OutboxEvent)
@@ -450,6 +465,10 @@ async def _process_outbox(ctx: dict[str, Any]) -> int:
                 event_type = event.event_type
                 appointment_id = event.aggregate_id
                 event_payload = dict(event.payload)
+                event_organization = event.organization_id
+            # Everything below happens inside the event's organisation (or none, for
+            # account-level notices).
+            await bind_organization(db, event_organization)
             try:
                 if event_type.startswith(ACCOUNT_EVENT_PREFIX):
                     await _deliver_account_event(
@@ -524,7 +543,7 @@ async def process_outbox(ctx: dict[str, Any]) -> int:
 async def initialize_search(ctx: dict[str, Any]) -> None:
     try:
         await ensure_appointment_index()
-        async with AsyncSessionLocal() as db:
+        async with _trusted_session() as db:
             count = await rebuild_appointment_index(db)
         ctx["search_index_ready"] = True
         set_worker_search_available(True)
@@ -541,7 +560,7 @@ async def _process_search_outbox(ctx: dict[str, Any]) -> int:
     if not ctx.get("search_index_ready", False):
         try:
             await ensure_appointment_index()
-            async with AsyncSessionLocal() as db:
+            async with _trusted_session() as db:
                 count = await rebuild_appointment_index(db)
             ctx["search_index_ready"] = True
             set_worker_search_available(True)
@@ -555,7 +574,7 @@ async def _process_search_outbox(ctx: dict[str, Any]) -> int:
 
     processed = 0
     for _ in range(50):
-        async with AsyncSessionLocal() as db, db.begin():
+        async with _trusted_session() as db, db.begin():
             event = await db.scalar(
                 select(OutboxEvent)
                 .where(
@@ -582,9 +601,9 @@ async def _process_search_outbox(ctx: dict[str, Any]) -> int:
             appointment_id = event.aggregate_id
 
         try:
-            async with AsyncSessionLocal() as db:
+            async with _trusted_session() as db:
                 await sync_appointment(db, appointment_id)
-            async with AsyncSessionLocal() as db, db.begin():
+            async with _trusted_session() as db, db.begin():
                 event = await db.get(OutboxEvent, event_id)
                 if event:
                     event.processing_status = "processed"
@@ -601,7 +620,7 @@ async def _process_search_outbox(ctx: dict[str, Any]) -> int:
                 outbox_event_id=str(event_id),
                 error_type=type(exc).__name__,
             )
-            async with AsyncSessionLocal() as db, db.begin():
+            async with _trusted_session() as db, db.begin():
                 event = await db.get(OutboxEvent, event_id)
                 if event:
                     event.processing_status = "failed" if event.attempt_count >= 10 else "pending"
@@ -631,7 +650,7 @@ async def refresh_outbox_metrics() -> None:
     statuses = ("pending", "processing", "failed")
     counts = {(queue, status): 0 for queue in queues for status in statuses}
     oldest = {queue: 0.0 for queue in queues}
-    async with AsyncSessionLocal() as db:
+    async with _trusted_session() as db:
         rows = (
             await db.execute(
                 select(
@@ -713,7 +732,7 @@ async def purge_expired_records(ctx: dict[str, Any]) -> dict[str, int]:
 async def expire_booking_requests(ctx: dict[str, Any]) -> int:
     """Release slots held by client requests that no admin answered in time."""
     try:
-        async with AsyncSessionLocal() as db:
+        async with _trusted_session() as db:
             expired = await bookings.expire_overdue_requests(db)
     except Exception as exc:
         record_worker_failure("expire_booking_requests")

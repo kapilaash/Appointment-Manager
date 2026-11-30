@@ -57,8 +57,15 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str = ""
     # Contact URL for push services; the site address is fine, no email needed.
     VAPID_SUBJECT: str = ""
-    # Prefix of human booking references such as TCA-4F7K2M.
-    BOOKING_REFERENCE_PREFIX: str = Field(default="TCA", pattern=r"^[A-Z]{2,4}$")
+    # Fallback prefix of booking references (each organisation normally has its own).
+    BOOKING_REFERENCE_PREFIX: str = Field(default="BK", pattern=r"^[A-Z]{2,4}$")
+    # Older public links without an organisation (e.g. /book-demo) open this one.
+    DEFAULT_ORGANIZATION_SLUG: str = "thirumal-chess-academy"
+    # Run queries as this non-superuser role so row-level security applies (local Docker,
+    # where the login role is a superuser). Empty when the login role is already restricted.
+    DB_SET_ROLE: str = ""
+    # Where new organisations and seat requests are announced (besides the bell).
+    PLATFORM_OWNER_EMAIL: str = ""
     # Public booking requests allowed per client IP address per hour.
     PUBLIC_BOOKINGS_PER_IP_PER_HOUR: int = Field(default=20, ge=1, le=1000)
 

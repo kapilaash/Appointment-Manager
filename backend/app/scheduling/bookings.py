@@ -12,12 +12,13 @@ from app.auth.tokens import issue_token, token_digest
 from app.notifications import booking_texts as texts
 from app.scheduling.models import Appointment, BookingAccessToken, OutboxEvent
 from app.search.meili import SEARCH_EVENT_TYPE
+from app.tenancy import bind_organization, bypass_scope
 
 # A status link keeps working this long after the class ends (then housekeeping removes it).
 STATUS_LINK_DAYS_AFTER_CLASS = 30
 
 
-def queue_search_sync(db: Any, appointment_id: UUID) -> None:
+def queue_search_sync(db: Any, appointment_id: UUID, organization_id: UUID | None = None) -> None:
     db.add(
         OutboxEvent(
             event_type=SEARCH_EVENT_TYPE,
@@ -25,6 +26,8 @@ def queue_search_sync(db: Any, appointment_id: UUID) -> None:
             payload={"appointment_id": str(appointment_id)},
             processing_status="pending",
             attempt_count=0,
+            # Explicit when known (cross-organisation jobs); otherwise the session's organisation.
+            **({"organization_id": organization_id} if organization_id else {}),
         )
     )
 
@@ -37,9 +40,14 @@ def queue_booking_event(db: Any, event_type: str, appointment: Appointment, **ex
             payload={"appointment_id": str(appointment.id), **extra},
             processing_status="pending",
             attempt_count=0,
+            **(
+                {"organization_id": appointment.organization_id}
+                if appointment.organization_id
+                else {}
+            ),
         )
     )
-    queue_search_sync(db, appointment.id)
+    queue_search_sync(db, appointment.id, appointment.organization_id)
 
 
 def normalize_phone(raw: str, country_code: str | None) -> str:
@@ -69,8 +77,12 @@ async def issue_status_link(db: Any, appointment: Appointment) -> str:
 
 
 async def appointment_for_status_token(db: Any, raw: str) -> Appointment | None:
+    """The booking behind a status link; the session is then bound to its organisation."""
     if not raw or len(raw) > 200:
         return None
+    # The link doesn't say which organisation it belongs to: look it up across all of them,
+    # then continue strictly inside that one organisation.
+    await bypass_scope(db)
     access = await db.scalar(
         select(BookingAccessToken).where(
             BookingAccessToken.token_hash == token_digest(raw),
@@ -78,7 +90,9 @@ async def appointment_for_status_token(db: Any, raw: str) -> Appointment | None:
         )
     )
     if access is None:
+        await bind_organization(db, None)
         return None
+    await bind_organization(db, access.organization_id)
     return await db.get(Appointment, access.appointment_id)
 
 
@@ -113,8 +127,12 @@ def decline_request(db: Any, appointment: Appointment, reason: str | None) -> No
 
 
 async def expire_overdue_requests(db: Any, *, now: datetime | None = None, batch: int = 100) -> int:
-    """Release the slots of requests nobody answered in time. Safe to run concurrently."""
+    """Release the slots of requests nobody answered in time, in every organisation.
+
+    Safe to run concurrently (rows are locked and skipped).
+    """
     moment = now or datetime.now(UTC)
+    await bypass_scope(db)
     overdue = (
         await db.scalars(
             select(Appointment)

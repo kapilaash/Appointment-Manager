@@ -138,12 +138,19 @@ async def test_appointment_ranges_require_both_timezone_aware_bounds() -> None:
 
 
 def test_deleted_student_history_is_indexed_without_personal_information() -> None:
-    appointment = SimpleNamespace(id=uuid4(), instructor_id=uuid4(), status="completed")
+    appointment = SimpleNamespace(
+        id=uuid4(),
+        organization_id=uuid4(),
+        reference="TCA-4F7K2M",
+        instructor_id=uuid4(),
+        status="completed",
+    )
     instructor = SimpleNamespace(display_name="Coach")
 
     document = appointment_document(appointment, None, instructor)
 
-    assert document["booking_reference"] == str(appointment.id)
+    assert document["booking_reference"] == "TCA-4F7K2M"
+    assert document["organization_id"] == str(appointment.organization_id)
     assert document["student_name"] == ""
     assert document["student_email"] == ""
 

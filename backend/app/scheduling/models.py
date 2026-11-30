@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     String,
     Text,
     Time,
@@ -22,11 +23,17 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.schema import conv
 
 from app.core.config import settings
-from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.db.base import (
+    Base,
+    OptionalOrganizationMixin,
+    OrganizationScopedMixin,
+    TimestampMixin,
+    UUIDPrimaryKeyMixin,
+)
 from app.users.models import Instructor
 
 
-class AvailabilityRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+class AvailabilityRule(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "availability_rules"
     instructor_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("instructors.id", ondelete="CASCADE"), index=True
@@ -42,7 +49,7 @@ class AvailabilityRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
 
-class AvailabilityException(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+class AvailabilityException(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "availability_exceptions"
     instructor_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("instructors.id", ondelete="CASCADE"), index=True
@@ -68,7 +75,7 @@ class AvailabilityException(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
 
-class Student(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+class Student(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "students"
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     parent_name: Mapped[str | None] = mapped_column(String(160))
@@ -94,12 +101,12 @@ APPOINTMENT_STATUSES = ("requested", "confirmed", "declined", "expired", "cancel
 REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 
-def new_booking_reference() -> str:
+def new_booking_reference(prefix: str | None = None) -> str:
     code = "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(6))
-    return f"{settings.BOOKING_REFERENCE_PREFIX}-{code}"
+    return f"{prefix or settings.BOOKING_REFERENCE_PREFIX}-{code}"
 
 
-class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+class Appointment(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "appointments"
     instructor_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("instructors.id"), nullable=False)
     student_id: Mapped[UUID | None] = mapped_column(
@@ -156,7 +163,7 @@ class Appointment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
 
-class BookingAccessToken(Base, UUIDPrimaryKeyMixin):
+class BookingAccessToken(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin):
     """Hashed secret behind a client's private booking-status link (no account needed)."""
 
     __tablename__ = "booking_access_tokens"
@@ -170,7 +177,7 @@ class BookingAccessToken(Base, UUIDPrimaryKeyMixin):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class OutboxEvent(Base, UUIDPrimaryKeyMixin):
+class OutboxEvent(OptionalOrganizationMixin, Base, UUIDPrimaryKeyMixin):
     __tablename__ = "outbox_events"
     event_type: Mapped[str] = mapped_column(String(80), nullable=False)
     aggregate_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, index=True)
@@ -186,7 +193,7 @@ class OutboxEvent(Base, UUIDPrimaryKeyMixin):
     )
 
 
-class ChangeRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+class ChangeRequest(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """A coach-submitted change that only takes effect after an administrator approves it."""
 
     __tablename__ = "change_requests"
@@ -248,7 +255,7 @@ class ChangeRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
 
-class NotificationEvent(Base, UUIDPrimaryKeyMixin):
+class NotificationEvent(OptionalOrganizationMixin, Base, UUIDPrimaryKeyMixin):
     __tablename__ = "notification_events"
     # Exactly one of appointment_id / change_request_id identifies what the message is about.
     appointment_id: Mapped[UUID | None] = mapped_column(
@@ -293,7 +300,10 @@ class NotificationEvent(Base, UUIDPrimaryKeyMixin):
     )
 
 
-class AcademySetting(Base):
+class AcademySetting(OrganizationScopedMixin, Base):
+    """One organisation's setting (booking defaults, WhatsApp templates, contact phone)."""
+
     __tablename__ = "academy_settings"
-    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    key: Mapped[str] = mapped_column(String(100), nullable=False)
+    __table_args__ = (PrimaryKeyConstraint("organization_id", "key", name="pk_academy_settings"),)
     value: Mapped[str] = mapped_column(String(500), nullable=False)
