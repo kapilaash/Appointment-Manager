@@ -46,7 +46,7 @@ async def platform(sessions: async_sessionmaker[AsyncSession], monkeypatch) -> A
     monkeypatch.setattr(worker, "send_message", capture)
     monkeypatch.setattr(settings, "EMAIL_ENABLED", True)
     # Fresh rate-limit window for every test.
-    monkeypatch.setattr(registration_routes, "REGISTRATIONS_PER_IP_PER_HOUR", 1000)
+    monkeypatch.setattr(settings, "REGISTRATIONS_PER_IP_PER_HOUR", 1000)
 
     async def override_session() -> AsyncIterator[AsyncSession]:
         async with sessions() as session:

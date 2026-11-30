@@ -91,7 +91,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   const instructorName = `E2E Coach ${uniqueId}`;
   const studentName = `Chess Student ${uniqueId}`;
   const studentEmail = `student-${uniqueId}@example.com`;
-  await adminPage.getByRole('link', { name: 'Team' }).click();
+  await adminPage.getByRole('link', { name: 'Team', exact: true }).click();
   await adminPage.getByLabel('Email to invite').fill(instructorEmail);
   await adminPage.getByRole('button', { name: 'Create invite' }).click();
   await expect(adminPage.getByText(instructorEmail)).toBeVisible();
@@ -110,6 +110,8 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await instructor.getByRole('button', { name: 'Create coach account' }).click();
   // Joining signs the coach straight into the organisation.
   await expect(instructor.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible({ timeout: 30_000 });
+  await expect(instructor.getByText('Your coaching schedule')).toBeVisible();
+  await instructor.waitForLoadState('networkidle'); // let the first page finish loading before signing out
   await instructor.getByRole('button', { name: 'Account menu' }).click();
   await instructor.getByRole('menuitem', { name: /Sign out/ }).click();
   await expect(instructor.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -224,6 +226,8 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     )
     .toBe('rgb(40, 101, 66)');
+  // Other runs may have filled the same time slot; show only this test's coach.
+  await adminPage.getByLabel('Filter calendar by instructor').selectOption({ label: instructorName });
   const calendarEvent = adminPage.locator('.calendar-theme .fc-event').filter({ hasText: studentName }).first();
   await expect(calendarEvent).toBeVisible({ timeout: 30_000 });
   await expect(calendarEvent).toHaveCSS('background-color', 'rgb(40, 101, 66)');
@@ -297,7 +301,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await expect(deletedAppointmentRow.getByText('Deleted student')).toBeVisible();
   await expect(deletedAppointmentRow.getByText('Cancelled', { exact: true })).toBeVisible();
 
-  await adminPage.getByRole('link', { name: 'Team' }).click();
+  await adminPage.getByRole('link', { name: 'Team', exact: true }).click();
   await expectTheme(adminPage, 'classic', 'rgb(247, 243, 232)', 'rgb(255, 253, 246)');
   const coachCard = adminPage.getByRole('article').filter({ hasText: instructorEmail });
   await coachCard.getByRole('button', { name: 'Deactivate' }).click();

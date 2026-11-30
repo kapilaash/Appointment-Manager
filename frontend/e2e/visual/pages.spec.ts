@@ -16,6 +16,8 @@ const pages = [
   { name: 'appointments', path: '/appointments', ready: 'Maya Chen' },
   { name: 'settings', path: '/settings', ready: 'Demo class defaults' },
   { name: 'security', path: '/profile', ready: 'Two-step sign-in' },
+  { name: 'organization', path: '/organization', ready: 'Your booking page' },
+  { name: 'register', path: '/register', ready: 'Email me a code' },
   { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for the academy' },
 ] as const;
 const themes = ['light', 'classic', 'dark'] as const;

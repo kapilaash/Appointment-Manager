@@ -67,7 +67,7 @@ test('an organisation registers, waits for approval, opens its booking page, and
   const owner = await ownerContext.newPage();
   await signIn(owner, ownerEmail, ownerPassword);
   await expect(owner.getByRole('heading', { name: 'Infinity Scheduler' })).toBeVisible({ timeout: 30_000 });
-  await owner.getByRole('link', { name: 'Organisations' }).click();
+  await owner.getByRole('link', { name: 'Organisations', exact: true }).click();
   const application = owner.getByRole('article', { name: `Organisation ${orgName}` });
   await expect(application).toContainText(founderEmail);
   await application.getByRole('button', { name: 'Approve' }).click();
@@ -79,10 +79,10 @@ test('an organisation registers, waits for approval, opens its booking page, and
   await founder.getByRole('link', { name: 'Organisation & plan' }).click();
   await expect(founder.getByText(`/${slug}/book`).first()).toBeVisible();
   await visitor.goto(`/${slug}/book`);
-  await expect(visitor.getByText(orgName)).toBeVisible({ timeout: 30_000 });
+  await expect(visitor.getByText(orgName, { exact: true })).toBeVisible({ timeout: 30_000 });
 
   // --- Free plan: one admin seat, already used by the founder.
-  await founder.getByRole('link', { name: 'Team' }).click();
+  await founder.getByRole('link', { name: 'Team', exact: true }).click();
   await founder.getByLabel('Email to invite').fill(`second-${unique}@example.com`);
   await founder.getByLabel('Role').selectOption('admin');
   await founder.getByRole('button', { name: 'Create invite' }).click();
@@ -90,7 +90,7 @@ test('an organisation registers, waits for approval, opens its booking page, and
   await signOut(founder);
 
   // --- Clean up: suspend, then delete the test organisation.
-  await owner.getByRole('link', { name: 'Organisations' }).click();
+  await owner.getByRole('link', { name: 'Organisations', exact: true }).click();
   await owner.getByRole('tab', { name: 'Active' }).click();
   const active = owner.getByRole('article', { name: `Organisation ${orgName}` });
   await active.getByRole('button', { name: 'Suspend' }).click();

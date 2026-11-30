@@ -90,6 +90,8 @@ export async function createCoach(
       password,
     },
   );
+  // Registering signs the new coach in; tests sign in explicitly, so start them signed out.
+  await coachContext.clearCookies();
   return registered.id;
 }
 

@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, type Dispatch, type SetStateAction } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { useSlugCheckQuery } from '../auth/api';
@@ -13,7 +13,8 @@ export function OrganizationFields({
   onAvailability,
 }: {
   value: OrganizationDraft;
-  onChange: (next: OrganizationDraft) => void;
+  // Updates use the latest draft: the country picker changes two fields in one go.
+  onChange: Dispatch<SetStateAction<OrganizationDraft>>;
   onAvailability: (available: boolean | undefined) => void;
 }) {
   const slug = useDeferredValue(value.slug);
@@ -37,7 +38,7 @@ export function OrganizationFields({
           autoComplete="organization"
           onChange={(event) => {
             const name = event.target.value;
-            onChange({ ...value, name, slug: value.slugEdited ? value.slug : slugFrom(name) });
+            onChange((prev) => ({ ...prev, name, slug: prev.slugEdited ? prev.slug : slugFrom(name) }));
           }}
           placeholder="e.g. Thirumal Chess Academy"
         />
@@ -90,7 +91,7 @@ export function OrganizationFields({
                   <button
                     type="button"
                     className="font-semibold underline underline-offset-2"
-                    onClick={() => onChange({ ...value, slugEdited: true, slug: result.suggestion })}
+                    onClick={() => onChange((prev) => ({ ...prev, slugEdited: true, slug: result.suggestion }))}
                   >
                     Use {result.suggestion}
                   </button>
@@ -105,8 +106,8 @@ export function OrganizationFields({
           required
           countryCode={value.country_code}
           timezone={value.timezone}
-          onCountryCodeChange={(country_code) => onChange({ ...value, country_code, timezone: '' })}
-          onTimezoneChange={(timezone) => onChange({ ...value, timezone })}
+          onCountryCodeChange={(country_code) => onChange((prev) => ({ ...prev, country_code, timezone: '' }))}
+          onTimezoneChange={(timezone) => onChange((prev) => ({ ...prev, timezone }))}
           countryLabel="Country"
           timezoneLabel="Time zone"
         />
@@ -119,7 +120,7 @@ export function OrganizationFields({
           inputMode="tel"
           autoComplete="tel"
           value={value.contact_phone ?? ''}
-          onChange={(event) => onChange({ ...value, contact_phone: event.target.value })}
+          onChange={(event) => onChange((prev) => ({ ...prev, contact_phone: event.target.value }))}
           placeholder="+91 98765 43210"
         />
         <span className="mt-1 block text-xs font-normal text-neutral-500">

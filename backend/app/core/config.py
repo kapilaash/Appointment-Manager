@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     RAZORPAY_WEBHOOK_SECRET: str = ""
     # Public booking requests allowed per client IP address per hour.
     PUBLIC_BOOKINGS_PER_IP_PER_HOUR: int = Field(default=20, ge=1, le=1000)
+    # New organisations registered per client IP address per hour (spam protection).
+    REGISTRATIONS_PER_IP_PER_HOUR: int = Field(default=5, ge=1, le=1000)
 
     MEILISEARCH_URL: str = "http://localhost:7700"
     MEILISEARCH_API_KEY: str = "local-development-only-change-before-deploying"

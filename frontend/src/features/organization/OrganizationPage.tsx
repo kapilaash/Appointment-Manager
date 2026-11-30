@@ -19,6 +19,15 @@ import {
   type OrganizationDetails,
 } from './api';
 
+/** "2 more admin seats and 5 more coach seats", leaving out zeros. */
+function extraSeats(admins: number, coaches: number, lead = '') {
+  const parts = [
+    admins > 0 ? `${admins} more admin seat${admins === 1 ? '' : 's'}` : '',
+    coaches > 0 ? `${coaches} more coach seat${coaches === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  return parts.length ? `${lead}${parts.join(' and ')}` : '';
+}
+
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const ratio = limit > 0 ? Math.min(1, used / limit) : 1;
   return (
@@ -221,10 +230,8 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
           <h3 className="font-semibold text-heading">Seats</h3>
           <p className="mt-1 text-sm text-neutral-500">
             {organization.plan.name} plan
-            {organization.extra_admins + organization.extra_coaches > 0
-              ? ` plus ${organization.extra_admins} extra admin and ${organization.extra_coaches} extra coach seats`
-              : ''}
-            . Unused invitations hold a seat until they expire.
+            {extraSeats(organization.extra_admins, organization.extra_coaches, ' plus ')}. Unused invitations hold a
+            seat until they expire.
           </p>
         </div>
         <Users size={20} className="shrink-0 text-neutral-400" aria-hidden="true" />
@@ -236,9 +243,7 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
 
       {waiting ? (
         <div className="mt-5 flex flex-col gap-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            Waiting for approval: {waiting.extra_admins} more admin and {waiting.extra_coaches} more coach seats.
-          </span>
+          <span>Waiting for approval: {extraSeats(waiting.extra_admins, waiting.extra_coaches)}.</span>
           <Button variant="secondary" onClick={() => void withdraw(waiting.id)}>
             Withdraw
           </Button>
@@ -302,8 +307,8 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
                 {item.status === 'approved' ? (
                   <Check size={12} className="text-success-700" aria-hidden="true" />
                 ) : null}
-                {new Date(item.created_at).toLocaleDateString()}: +{item.extra_admins} admins, +{item.extra_coaches}{' '}
-                coaches · {item.status}
+                {new Date(item.created_at).toLocaleDateString()}: {extraSeats(item.extra_admins, item.extra_coaches)} ·{' '}
+                {item.status}
                 {item.review_note ? ` (${item.review_note})` : ''}
               </li>
             ))}
@@ -337,7 +342,7 @@ export function OrganizationPage() {
         {data && (
           <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent-50 px-3 py-1 text-sm font-semibold text-accent-800">
             <Crown size={14} aria-hidden="true" />
-            {data.plan.name} · {formatPrice(data.plan)}
+            {data.plan.price_minor === 0 ? `${data.plan.name} plan` : `${data.plan.name} · ${formatPrice(data.plan)}`}
           </span>
         )}
       </header>

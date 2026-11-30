@@ -260,6 +260,109 @@ export async function mockApi(page: Page, { signedIn = true }: { signedIn?: bool
         pending: changeRequests.length,
         booking_requests: appointments.filter((item) => item.status === 'requested').length,
       });
+    if (path === '/public/platform')
+      return respond(route, {
+        product_name: 'Infinity Scheduler',
+        email_enabled: true,
+        google_enabled: true,
+        registration_open: true,
+      });
+    if (path === '/organization')
+      return respond(route, {
+        id: 'org-1',
+        name: 'Thirumal Chess Academy',
+        slug: 'thirumal-chess-academy',
+        status: 'active',
+        country_code: 'IN',
+        timezone: 'Asia/Kolkata',
+        contact_phone: '+919876543210',
+        reference_prefix: 'TCA',
+        booking_url: 'https://infinity.example/thirumal-chess-academy/book',
+        plan: {
+          id: 'p1',
+          code: 'free',
+          name: 'Free',
+          price_minor: 0,
+          currency: 'INR',
+          billing_interval: 'month',
+          max_admins: 1,
+          max_coaches: 10,
+          is_public: true,
+          online_payment: false,
+        },
+        extra_admins: 0,
+        extra_coaches: 2,
+        usage: {
+          admins: 1,
+          coaches: 9,
+          admin_limit: 1,
+          coach_limit: 12,
+          pending_admin_invites: 0,
+          pending_coach_invites: 1,
+          admins_left: 0,
+          coaches_left: 2,
+        },
+        subscription_status: null,
+        current_period_end: null,
+        created_at: '2026-01-05T10:00:00Z',
+      });
+    if (path === '/organization/seat-requests')
+      return respond(route, [
+        {
+          id: 'sr1',
+          extra_admins: 0,
+          extra_coaches: 2,
+          note: 'Summer camp',
+          status: 'approved',
+          review_note: null,
+          created_at: '2026-02-01T10:00:00Z',
+          reviewed_at: '2026-02-02T10:00:00Z',
+        },
+      ]);
+    if (path === '/organization/billing')
+      return respond(route, {
+        online_payment: true,
+        plan: {
+          id: 'p1',
+          code: 'free',
+          name: 'Free',
+          price_minor: 0,
+          currency: 'INR',
+          billing_interval: 'month',
+          max_admins: 1,
+          max_coaches: 10,
+          is_public: true,
+          online_payment: false,
+        },
+        plans: [
+          {
+            id: 'p1',
+            code: 'free',
+            name: 'Free',
+            price_minor: 0,
+            currency: 'INR',
+            billing_interval: 'month',
+            max_admins: 1,
+            max_coaches: 10,
+            is_public: true,
+            online_payment: false,
+          },
+          {
+            id: 'p2',
+            code: 'premium',
+            name: 'Premium',
+            price_minor: 49900,
+            currency: 'INR',
+            billing_interval: 'month',
+            max_admins: 5,
+            max_coaches: 50,
+            is_public: true,
+            online_payment: true,
+          },
+        ],
+        subscription_status: null,
+        current_period_end: null,
+      });
     if (path === '/notifications/unread-count')
       return respond(route, { unread: notifications.filter((item) => !item.read_at).length });
     if (path === '/notifications') return respond(route, { items: notifications, next_before: null });

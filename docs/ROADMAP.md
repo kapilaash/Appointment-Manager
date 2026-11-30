@@ -41,13 +41,17 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Core scheduling, approvals for coach changes, themes, premium UI | Done (on GitHub) |
 | Passwords, 2-step sign-in, screenshot/accessibility checks, backups drill | Done (on GitHub) |
 | Works without email: installable app, push, bell, client booking requests, WhatsApp follow-up | Done (on GitHub, `2cee29d`) |
-| Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Backend done (local, `639a4ce`); screens in progress |
-| Registration (Google or emailed code), owner console, seats, Razorpay billing, all screens | Built locally on branch `feature/infinity-scheduler`; backend 83 tests pass; frontend typecheck/lint/unit tests pass |
-| Browser (e2e) tests for the new flows | **Next:** 6 of 11 fail — test setup only (Thirumal's free-plan coach seats are full, so tests can't invite coaches; 'Team' link name clashes with 'Team availability'; organisation test's country picker step). Screenshots need re-approval. Then merge to local main. |
-| Plans, seat requests, owner console, audit log | Planned |
-| Razorpay Premium upgrades (test mode) | Planned |
+| Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Done (local `main`) |
+| Registration (Google or emailed code), owner console, seats and seat requests, Razorpay billing, all screens | Done (local `main`): 83 backend tests, 11 browser tests, 84 screenshot/accessibility checks pass |
 | Oracle server (private mode, backups to Object Storage, uptime alerts) | Waiting for the owner to create the server |
 | Coach skills and matching, Google/Outlook calendar sync, video links | Later |
+
+## Next
+
+1. Owner: create your platform owner account and the credentials below.
+2. Push to GitHub when you're ready (CI now also runs the organisation journey).
+3. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
+4. Later: coach skills and matching, calendar sync, video links.
 
 ## Reminders for the owner
 
@@ -64,4 +68,5 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 - **Change the admin password** of `admin@chessacademy.com` (still a weak password).
 - **Create your platform owner account** with
   `docker compose exec backend python -m app.cli create-platform-owner --email YOUR_EMAIL`.
-- **Old test coach accounts** from early test runs are still active in the local database.
+- **Old test coach accounts** from early test runs are still active in the local database. For local testing, Thirumal Chess Academy was given 50 extra coach seats (recorded in the audit log); review this in the owner console.
+- **Test owner account** `e2e-owner@example.com` exists only in the local database for automated tests; it is not your account.

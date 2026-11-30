@@ -37,6 +37,8 @@ export default defineConfig({
       testIgnore: '**/visual/**',
       // Full-stack steps (sign-in hashes passwords on purpose) can take a few seconds on a busy machine.
       expect: { timeout: 15_000 },
+      // A click or fill that can never succeed fails with a clear message instead of hanging.
+      use: { actionTimeout: 30_000 },
     },
     {
       name: 'visual',

@@ -22,6 +22,20 @@ import { useMeQuery } from '../auth/api';
 import { isPendingReceipt } from '../requests/api';
 import { apiErrorDetail } from '../../lib/apiError';
 
+/**
+ * The API needs absolute times. In a named time zone FullCalendar reports the visible range
+ * without an offset (e.g. "2026-11-29T00:00:00"), so ask for a window one day wider on each
+ * side, in UTC; the calendar itself only shows what falls inside its view.
+ */
+function queryWindow(range: { start: string; end: string }) {
+  const hasOffset = (value: string) => /(Z|[+-]\d{2}:\d{2})$/.test(value);
+  if (hasOffset(range.start) && hasOffset(range.end)) return range;
+  const day = 86_400_000;
+  const start = new Date(`${range.start.slice(0, 10)}T00:00:00Z`).getTime() - day;
+  const end = new Date(`${range.end.slice(0, 10)}T00:00:00Z`).getTime() + day;
+  return { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
+}
+
 export function CalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileCalendar, setIsMobileCalendar] = useState(() => window.matchMedia('(max-width: 639px)').matches);
@@ -54,7 +68,7 @@ export function CalendarPage() {
     {
       ...(instructorId ? { instructor_id: instructorId } : {}),
       ...(status ? { status } : {}),
-      ...(calendarRange ?? {}),
+      ...(calendarRange ? queryWindow(calendarRange) : {}),
     },
     { skip: !calendarRange, pollingInterval: 15_000, skipPollingIfUnfocused: true, refetchOnFocus: true },
   );

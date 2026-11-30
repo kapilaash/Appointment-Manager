@@ -188,6 +188,10 @@ jobs:
       MEILISEARCH_API_KEY: ci-only-test-master-key-1234567890
       E2E_ADMIN_EMAIL: e2e-admin@example.com
       E2E_ADMIN_PASSWORD: ChessTestAccount!2026
+      E2E_OWNER_EMAIL: e2e-owner@example.com
+      E2E_OWNER_PASSWORD: PlatformOwnerTest!2026
+      # The CI Postgres login is a superuser; query as the restricted role so row-level security applies.
+      DB_SET_ROLE: infinity_app
       CORS_ORIGINS: '["http://127.0.0.1:5173"]'
     steps:
       - uses: actions/checkout@v4
@@ -204,6 +208,8 @@ jobs:
       - run: alembic upgrade head
         working-directory: backend
       - run: python -m app.cli seed-admin --email "$E2E_ADMIN_EMAIL" --password "$E2E_ADMIN_PASSWORD" --name "E2E Admin"
+        working-directory: backend
+      - run: python -m app.cli create-platform-owner --email "$E2E_OWNER_EMAIL" --password "$E2E_OWNER_PASSWORD"
         working-directory: backend
       - run: npm ci --no-audit --no-fund
         working-directory: frontend

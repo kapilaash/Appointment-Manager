@@ -159,7 +159,7 @@ test('coaches receive coach guidance and only their permitted pages in mobile na
   const mobileMore = page.getByRole('navigation', { name: 'More workspace pages' });
   await expect(mobileMore.getByRole('link', { name: 'Help & guides' })).toBeVisible();
   await expect(mobileMore.getByRole('link', { name: 'Book a demo' })).toHaveCount(0);
-  await expect(mobileMore.getByRole('link', { name: 'Team' })).toHaveCount(0);
+  await expect(mobileMore.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

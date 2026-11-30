@@ -47,7 +47,6 @@ from app.users.models import User
 router = APIRouter(prefix="/api/v1", tags=["Registration"])
 logger = structlog.get_logger(__name__)
 
-REGISTRATIONS_PER_IP_PER_HOUR = 5
 PLATFORM_EVENT_PREFIX = "platform."
 ORGANIZATION_REGISTERED = "platform.organization_registered"
 
@@ -259,7 +258,7 @@ async def _limit_registrations(request: Request) -> None:
             await redis.expire(key, 3600)
     except RedisError as exc:
         raise HTTPException(503, "Registration is temporarily unavailable.") from exc
-    if int(count) > REGISTRATIONS_PER_IP_PER_HOUR:
+    if int(count) > settings.REGISTRATIONS_PER_IP_PER_HOUR:
         raise HTTPException(429, "Too many registrations from this network. Try again later.")
 
 

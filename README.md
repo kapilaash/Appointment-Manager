@@ -100,6 +100,19 @@ Backend dependencies are declared in `backend/pyproject.toml`. Frontend dependen
 
 For frontend commands run directly on Windows, use Node.js 22.22.2 or later to satisfy the locked test-tool engine requirements. The Docker frontend uses the current Node 22 image.
 
+## Infinity Scheduler: many organisations
+
+The app serves many organisations (academies, tutors); Thirumal Chess Academy is the first.
+Organisations register at `/register` (email verified by Google or a 6-digit code) and wait for
+the platform owner, who approves them in the owner console (`/owner`). Each organisation has its
+own admins and coaches, booking page `/<web-name>/book`, settings and data; PostgreSQL row-level
+security keeps every organisation's data separate. Plans (Free: 1 admin, 10 coaches), seat
+requests and Razorpay Premium upgrades are managed in the console.
+
+- Create the platform owner account: `docker compose exec backend python -m app.cli create-platform-owner --email YOU@example.com`
+- Design: `docs/multi-organisation-design.md`; progress and decisions: `docs/ROADMAP.md`
+- Set-up guides: `docs/setup-google-sign-in.md`, `docs/setup-razorpay.md`, `docs/setup-email.md`
+
 ## Client requests, notifications and running without email
 
 - **Client bookings are requests.** A booking from the public page (`/book-demo`) holds its time slot and waits for an admin under **Approvals → Client bookings**. The admin contacts the client (one-tap WhatsApp click-to-chat, call, or a copied message built from the templates in **Settings**) and then confirms or declines. Requests nobody answers are released automatically after `request_hold_hours` (Settings, default 24); a worker job checks every 5 minutes. Bookings made by admins are confirmed at once.
