@@ -12,7 +12,7 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   // The first sign-in after a dev-server restart also compiles the workspace bundle.
-  await expect(page.getByText('Academy workspace')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible({ timeout: 30_000 });
 }
 
 async function expectTheme(
@@ -91,8 +91,8 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   const instructorName = `E2E Coach ${uniqueId}`;
   const studentName = `Chess Student ${uniqueId}`;
   const studentEmail = `student-${uniqueId}@example.com`;
-  await adminPage.getByRole('link', { name: 'Coach accounts' }).click();
-  await adminPage.getByLabel('Coach email').fill(instructorEmail);
+  await adminPage.getByRole('link', { name: 'Team' }).click();
+  await adminPage.getByLabel('Email to invite').fill(instructorEmail);
   await adminPage.getByRole('button', { name: 'Create invite' }).click();
   await expect(adminPage.getByText(instructorEmail)).toBeVisible();
   await expect.poll(() => mailsTo(adminPage, instructorEmail), { timeout: 30_000 }).toBeGreaterThanOrEqual(1); // invitation
@@ -108,7 +108,11 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await instructor.getByLabel('Create password').fill(instructorPassword);
   await instructor.getByLabel('Confirm password').fill(instructorPassword);
   await instructor.getByRole('button', { name: 'Create coach account' }).click();
-  await expect(instructor.getByText('Your coach account is ready.')).toBeVisible();
+  // Joining signs the coach straight into the organisation.
+  await expect(instructor.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible({ timeout: 30_000 });
+  await instructor.getByRole('button', { name: 'Account menu' }).click();
+  await instructor.getByRole('menuitem', { name: /Sign out/ }).click();
+  await expect(instructor.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
   await instructor.goto('/forgot/coach', { waitUntil: 'domcontentloaded' });
   await instructor.getByLabel('Account email').fill(instructorEmail);
@@ -293,7 +297,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await expect(deletedAppointmentRow.getByText('Deleted student')).toBeVisible();
   await expect(deletedAppointmentRow.getByText('Cancelled', { exact: true })).toBeVisible();
 
-  await adminPage.getByRole('link', { name: 'Coach accounts' }).click();
+  await adminPage.getByRole('link', { name: 'Team' }).click();
   await expectTheme(adminPage, 'classic', 'rgb(247, 243, 232)', 'rgb(255, 253, 246)');
   const coachCard = adminPage.getByRole('article').filter({ hasText: instructorEmail });
   await coachCard.getByRole('button', { name: 'Deactivate' }).click();

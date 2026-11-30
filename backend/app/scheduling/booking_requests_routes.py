@@ -15,6 +15,7 @@ from app.db.session import get_db_session
 from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
 from app.organizations.access import coach_active
+from app.organizations.models import Organization
 from app.scheduling import bookings
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment
@@ -122,11 +123,13 @@ async def public_booking_status(
     await _enforce_public_rate_limit(request, scope="status", limit=60, window_seconds=60)
     appointment = await _with_student(db, (await _booking_for_token(db, token)).id)
     coach = await db.get(Instructor, appointment.instructor_id)
+    organization = await db.get(Organization, appointment.organization_id)
     academy = await load_academy_settings(db)
     student = appointment.student
     status = appointment.status
     return {
         "reference": appointment.reference,
+        "organization_name": organization.name if organization else "",
         "status": status,
         "next_steps": NEXT_STEPS.get(status, ""),
         "starts_at": appointment.starts_at,

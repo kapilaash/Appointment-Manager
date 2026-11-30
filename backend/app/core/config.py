@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = False
     SMTP_USE_SSL: bool = False
     MAIL_FROM: str = "academy@chessplatform.com"
-    MAIL_FROM_NAME: str = "Thirumal Chess Academy"
+    MAIL_FROM_NAME: str = "Infinity Scheduler"
     # Off = no email at all: staff are alerted in the app (bell + push) and admins contact
     # clients by WhatsApp or phone. Everything works either way.
     EMAIL_ENABLED: bool = True

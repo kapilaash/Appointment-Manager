@@ -151,7 +151,7 @@ export function HelpPage() {
         <p className="text-sm font-medium text-accent-700">Help center</p>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">A clear path through your workspace</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-          Quick guides for the everyday tasks in Thirumal Chess Academy. Your guide is tailored to your{' '}
+          Quick guides for the everyday tasks in Infinity Scheduler. Your guide is tailored to your{' '}
           {isAdmin ? 'administrator' : 'coach'} role.
         </p>
       </header>

@@ -310,5 +310,5 @@ async def test_security_notice_email_reaches_the_account_owner(account, monkeypa
     assert len(sent) == 1
     to, subject, body = sent[0]
     assert to == account.user.email
-    assert subject == "Your Thirumal Chess Academy password was changed"
+    assert subject == "Your Infinity Scheduler password was changed"
     assert "/forgot-password" in body  # a way back if it was not them

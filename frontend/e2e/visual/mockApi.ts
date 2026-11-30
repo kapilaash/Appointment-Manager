@@ -15,6 +15,16 @@ const admin = {
   theme_preference: null,
   mfa_enabled: false,
   instructor_profile: null,
+  organization: {
+    id: 'org-1',
+    name: 'Thirumal Chess Academy',
+    slug: 'thirumal-chess-academy',
+    status: 'active',
+    role: 'admin',
+  },
+  organizations: [
+    { id: 'org-1', name: 'Thirumal Chess Academy', slug: 'thirumal-chess-academy', status: 'active', role: 'admin' },
+  ],
 };
 
 const coaches = [

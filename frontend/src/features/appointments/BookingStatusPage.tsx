@@ -70,7 +70,9 @@ export function BookingStatusPage() {
             <Crown size={20} aria-hidden="true" />
           </span>
           <div>
-            <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">Thirumal Chess Academy</p>
+            <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">
+              {booking?.organization_name || 'Infinity Scheduler'}
+            </p>
             <h1 className="text-lg font-semibold text-heading">Your demo class</h1>
           </div>
         </header>

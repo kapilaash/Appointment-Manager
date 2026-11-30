@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Copy, KeyRound, MessageCircle, UserPlus, UserX } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { whatsappShareLink } from '../../lib/whatsapp';
+import { useMyOrganizationQuery } from '../organization/api';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import {
@@ -40,6 +42,9 @@ export function CoachAdminPage() {
   const [setCoachActive, activeResult] = useSetCoachActiveMutation();
   const [issueReset, resetResult] = useIssueCoachPasswordResetMutation();
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState<'admin' | 'coach'>('coach');
+  const organization = useMyOrganizationQuery();
+  const usage = organization.data?.usage;
   const [inviteLink, setInviteLink] = useState('');
   const [resetLink, setResetLink] = useState('');
   const [notice, setNotice] = useState('');
@@ -56,17 +61,21 @@ export function CoachAdminPage() {
     setInviteEmailSent(null);
     setResetLink('');
     try {
-      const result = await inviteCoach({ email }).unwrap();
+      const result = await inviteCoach({ email, role }).unwrap();
       setInviteLink(result.registration_url ?? '');
       setInviteEmailSent(result.email_sent);
+      const who = result.role === 'admin' ? 'an admin' : 'a coach';
+      const existing = result.account_exists
+        ? ' They already have an Infinity Scheduler account, so they sign in and accept.'
+        : '';
       setNotice(
         result.email_sent
-          ? `Invitation emailed to ${result.email}. The link expires in 48 hours and can be used once.`
-          : `Invitation created, but email could not be sent to ${result.email}. Copy and share the link below.`,
+          ? `Invitation to join as ${who} emailed to ${result.email}. The link expires in 48 hours and can be used once.${existing}`
+          : `Invitation to join as ${who} created for ${result.email}. Share the link below privately.${existing}`,
       );
       setEmail('');
-    } catch {
-      setError('Could not create the invite. The email may already have an account.');
+    } catch (requestError) {
+      setError(`Could not create the invite. ${describeRequestError(requestError)}`);
     }
   }
 
@@ -119,21 +128,30 @@ export function CoachAdminPage() {
     <div className="space-y-7">
       <header>
         <p className="text-sm font-semibold text-accent-700">Administrator workspace</p>
-        <h1 className="mt-1 text-2xl font-semibold text-heading">Coach accounts</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-heading">Team</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-          Invite coaches, manage account access, and issue password resets. Links are emailed automatically and remain
-          available here to share directly if needed. Passwords are never visible to admins.
+          Invite admins and coaches, manage their access to your organisation, and issue password resets. Passwords are
+          never visible to admins.
         </p>
+        {usage && (
+          <p className="mt-2 text-sm text-neutral-700">
+            Seats: {usage.admins + usage.pending_admin_invites}/{usage.admin_limit} admins ·{' '}
+            {usage.coaches + usage.pending_coach_invites}/{usage.coach_limit} coaches{' '}
+            <Link to="/organization" className="font-semibold text-accent-700 underline underline-offset-2">
+              Need more?
+            </Link>
+          </p>
+        )}
       </header>
 
       <section className="rounded-xl border border-neutral-200 bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex items-center gap-2">
           <UserPlus size={18} className="text-accent-600" />
-          <h2 className="font-semibold text-neutral-900">Invite a coach</h2>
+          <h2 className="font-semibold text-neutral-900">Invite someone</h2>
         </div>
         <form onSubmit={createInvite} className="mt-4 flex flex-col gap-3 sm:flex-row">
           <label className="sr-only" htmlFor="coach-email">
-            Coach email
+            Email to invite
           </label>
           <input
             id="coach-email"
@@ -141,9 +159,21 @@ export function CoachAdminPage() {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="coach@example.com"
+            placeholder="name@example.com"
             className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-3 py-2.5 text-sm"
           />
+          <label className="sr-only" htmlFor="invite-role">
+            Role
+          </label>
+          <select
+            id="invite-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as 'admin' | 'coach')}
+            className="rounded-lg border border-neutral-300 bg-surface px-3 py-2.5 text-sm"
+          >
+            <option value="coach">as a coach</option>
+            <option value="admin">as an admin</option>
+          </select>
           <button
             disabled={inviteResult.isLoading}
             className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-50"
@@ -170,7 +200,7 @@ export function CoachAdminPage() {
             </button>
             <a
               href={whatsappShareLink(
-                `Hello! Here is your link to set up your Thirumal Chess Academy coach account (it works once and expires in 48 hours): ${inviteLink}`,
+                `Hello! Here is your invitation to join ${organization.data?.name ?? 'our organisation'} on Infinity Scheduler (it works once and expires in 48 hours): ${inviteLink}`,
               )}
               target="_blank"
               rel="noopener noreferrer"
@@ -209,7 +239,7 @@ export function CoachAdminPage() {
             </button>
             <a
               href={whatsappShareLink(
-                `Here is your Thirumal Chess Academy password reset link (it works once and expires in 30 minutes): ${resetLink}`,
+                `Here is your Infinity Scheduler password reset link (it works once and expires in 30 minutes): ${resetLink}`,
               )}
               target="_blank"
               rel="noopener noreferrer"
@@ -269,8 +299,13 @@ export function CoachAdminPage() {
                 <article key={coach.id} className="space-y-4 p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold text-neutral-900">{coach.display_name}</h3>
-                      <p className="mt-0.5 truncate text-xs text-neutral-500">{coach.full_name}</p>
+                      <h3 className="truncate font-semibold text-neutral-900">
+                        {coach.display_name}
+                        {coach.is_you ? ' (you)' : ''}
+                      </h3>
+                      <p className="mt-0.5 truncate text-xs text-neutral-500">
+                        {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
+                      </p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${coach.is_active ? 'bg-success-50 text-success-700' : 'bg-neutral-100 text-neutral-600'}`}
@@ -324,7 +359,7 @@ export function CoachAdminPage() {
               <table className="w-full min-w-[1180px] table-fixed text-left text-sm">
                 <thead className="bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
                   <tr>
-                    <th className="w-[18%] px-5 py-3">Coach</th>
+                    <th className="w-[18%] px-5 py-3">Person</th>
                     <th className="w-[25%] px-5 py-3">Email</th>
                     <th className="w-[16%] px-5 py-3">Country and time zone</th>
                     <th className="w-[13%] px-5 py-3">Access</th>
@@ -335,8 +370,13 @@ export function CoachAdminPage() {
                   {coaches.data.map((coach) => (
                     <tr key={coach.id} className="h-[76px]">
                       <td className="px-5 py-4">
-                        <div className="font-medium text-neutral-900">{coach.display_name}</div>
-                        <div className="text-xs text-neutral-500">{coach.full_name}</div>
+                        <div className="font-medium text-neutral-900">
+                          {coach.display_name}
+                          {coach.is_you ? ' (you)' : ''}
+                        </div>
+                        <div className="text-xs text-neutral-500">
+                          {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
+                        </div>
                       </td>
                       <td className="overflow-hidden whitespace-nowrap px-5 py-4 text-neutral-700">
                         <div className="flex min-w-0 items-center gap-2">

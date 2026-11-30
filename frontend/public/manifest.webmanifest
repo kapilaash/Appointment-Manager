@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Thirumal Chess Academy",
-  "short_name": "Chess Academy",
-  "description": "Book demo classes and manage the academy's coaches, schedules and approvals.",
+  "name": "Infinity Scheduler",
+  "short_name": "Infinity",
+  "description": "Bookings, coaches and availability for academies and tutors.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -19,7 +19,7 @@ test('coach requests wait for an admin, who can reject with a note or approve; b
   const adminContext = await browser.newContext();
   const admin = await adminContext.newPage();
   await signIn(admin, adminEmail, adminPassword);
-  await expect(admin.getByText('Academy workspace')).toBeVisible();
+  await expect(admin.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
   let coachUserId = '';
 
   try {
@@ -68,7 +68,7 @@ test('coach requests wait for an admin, who can reject with a note or approve; b
     // --- Coach: request time off and a demo cancellation in the UI. ---
     const coach = await coachContext.newPage();
     await signIn(coach, coachEmail, coachPassword);
-    await expect(coach.getByText('Academy workspace')).toBeVisible();
+    await expect(coach.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
     await coach.getByRole('link', { name: 'Availability' }).click();
     await coach.getByLabel('Exception date').fill(isoDate(5));
     await coach.getByLabel('Reason').fill('Chess tournament');

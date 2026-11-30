@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getCountryCode } from '@vvo/tzdb';
+import { useNavigate } from 'react-router-dom';
 import { useRegisterCoachMutation, useValidateCoachInvitationMutation } from './coachApi';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
+import { apiErrorDetail } from '../../lib/apiError';
+import { PENDING_INVITATION_KEY } from '../../lib/invitations';
+import { googleSignInUrl, useAcceptInvitationMutation, useMeQuery, usePlatformInfoQuery } from '../auth/api';
+import { GoogleButton } from '../auth/GoogleButton';
 
 export function CoachRegistrationPage() {
   const token = useMemo(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '', []);
@@ -16,6 +21,27 @@ export function CoachRegistrationPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [validationError, setValidationError] = useState('');
+  const navigate = useNavigate();
+  const me = useMeQuery();
+  const platform = usePlatformInfoQuery();
+  const [accept, acceptResult] = useAcceptInvitationMutation();
+  const signedInAs = me.data?.email;
+
+  async function acceptAsExistingAccount() {
+    setValidationError('');
+    try {
+      await accept({ token }).unwrap();
+      sessionStorage.removeItem(PENDING_INVITATION_KEY);
+      navigate('/', { replace: true });
+    } catch (failure) {
+      setValidationError(apiErrorDetail(failure) ?? 'The invitation could not be accepted.');
+    }
+  }
+
+  function signInToAccept() {
+    sessionStorage.setItem(PENDING_INVITATION_KEY, token);
+    navigate('/');
+  }
 
   useEffect(() => {
     if (!token) return; // shown below without an extra render
@@ -44,9 +70,13 @@ export function CoachRegistrationPage() {
         timezone,
         password,
       }).unwrap();
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } catch {
-      setValidationError('Registration failed. The invitation may have expired or been used.');
+      window.history.replaceState({}, document.title, '/');
+      // Registering signs the person in; go straight to their organisation.
+      navigate('/', { replace: true });
+    } catch (failure) {
+      setValidationError(
+        apiErrorDetail(failure) ?? 'Registration failed. The invitation may have expired or been used.',
+      );
     }
   }
 
@@ -57,12 +87,38 @@ export function CoachRegistrationPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-neutral-50 px-4 py-10">
       <section className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-surface p-7 shadow-sm sm:p-9">
-        <p className="text-sm font-semibold text-accent-700">Chess Academy staff</p>
-        <h1 className="mt-2 text-2xl font-semibold text-heading">Coach registration</h1>
+        <p className="text-sm font-semibold text-accent-700">Infinity Scheduler</p>
+        <h1 className="mt-2 text-2xl font-semibold text-heading">
+          {invite.data ? `Join ${invite.data.organization_name}` : 'Accept your invitation'}
+        </h1>
         {invite.data && !result.isSuccess && (
           <p className="mt-2 text-sm text-neutral-600">
-            Invitation for <strong>{invite.data.email}</strong>
+            Invitation for <strong>{invite.data.email}</strong> as{' '}
+            {invite.data.role === 'admin' ? 'an admin' : 'a coach'}
           </p>
+        )}
+        {invite.data?.account_exists && (
+          <div className="mt-6 space-y-3 rounded-xl bg-accent-50 p-4 text-sm text-accent-900">
+            <p>You already have an Infinity Scheduler account with this email.</p>
+            {signedInAs === invite.data.email ? (
+              <button
+                type="button"
+                disabled={acceptResult.isLoading}
+                onClick={() => void acceptAsExistingAccount()}
+                className="w-full rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-60"
+              >
+                {acceptResult.isLoading ? 'Joining…' : `Join ${invite.data.organization_name}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={signInToAccept}
+                className="w-full rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent"
+              >
+                Sign in to accept
+              </button>
+            )}
+          </div>
         )}
         {invite.isLoading && <p className="mt-5 text-sm text-neutral-500">Checking your invitation…</p>}
         {result.isSuccess ? (
@@ -73,8 +129,14 @@ export function CoachRegistrationPage() {
             </a>{' '}
             with your email and new password.
           </div>
-        ) : invite.data ? (
+        ) : invite.data && !invite.data.account_exists ? (
           <form className="mt-6 space-y-4" onSubmit={submit}>
+            {platform.data?.google_enabled && (
+              <div className="space-y-4">
+                <GoogleButton href={googleSignInUrl('invite', token)} label="Join with Google" />
+                <p className="text-center text-xs text-neutral-500">or create a password below</p>
+              </div>
+            )}
             <label className="block text-sm font-medium text-neutral-700">
               Full name
               <input

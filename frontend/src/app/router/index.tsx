@@ -61,6 +61,15 @@ const TeamAvailabilityPage = lazy(() =>
 const RequestsPage = lazy(() =>
   import('../../features/requests/RequestsPage').then((module) => ({ default: module.RequestsPage })),
 );
+const RegisterPage = lazy(() =>
+  import('../../features/auth/RegisterPage').then((module) => ({ default: module.RegisterPage })),
+);
+const OrganizationPage = lazy(() =>
+  import('../../features/organization/OrganizationPage').then((module) => ({ default: module.OrganizationPage })),
+);
+const OwnerConsolePage = lazy(() =>
+  import('../../features/owner/OwnerConsolePage').then((module) => ({ default: module.OwnerConsolePage })),
+);
 const HelpPage = lazy(() => import('../../features/help/HelpPage').then((module) => ({ default: module.HelpPage })));
 
 // This helper belongs beside the router so all lazy pages share the same loading state.
@@ -131,6 +140,25 @@ function RouteErrorPage() {
 export const router = createBrowserRouter([
   {
     path: '/book-demo',
+    element: (
+      <RouteBoundary>
+        <PublicBookingPage />
+      </RouteBoundary>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/register',
+    element: (
+      <RouteBoundary>
+        <RegisterPage />
+      </RouteBoundary>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    // An organisation's public booking page, e.g. /thirumal-chess-academy/book
+    path: '/:slug/book',
     element: (
       <RouteBoundary>
         <PublicBookingPage />
@@ -239,6 +267,15 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        // The platform owner's console (the layout redirects everyone else away).
+        path: 'owner/*',
+        element: (
+          <RouteBoundary>
+            <OwnerConsolePage />
+          </RouteBoundary>
+        ),
+      },
+      {
         path: 'my-requests',
         element: (
           <RouteBoundary>
@@ -249,6 +286,14 @@ export const router = createBrowserRouter([
       {
         element: <AdminOnlyRoutes />,
         children: [
+          {
+            path: 'organization',
+            element: (
+              <RouteBoundary>
+                <OrganizationPage />
+              </RouteBoundary>
+            ),
+          },
           {
             path: 'book',
             element: (

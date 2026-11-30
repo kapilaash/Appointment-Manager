@@ -71,10 +71,13 @@ function schemaFor(publicMode: boolean) {
 }
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
 
-export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {}) {
+export function BookingPage({
+  publicMode = false,
+  organizationSlug,
+}: { publicMode?: boolean; organizationSlug?: string | undefined } = {}) {
   const navigate = useNavigate();
   const instructors = useInstructorsQuery(undefined, { skip: publicMode });
-  const publicInstructors = usePublicBookingInstructorsQuery(undefined, { skip: !publicMode });
+  const publicInstructors = usePublicBookingInstructorsQuery(organizationSlug, { skip: !publicMode });
   const availableInstructors = publicMode
     ? (publicInstructors.data ?? [])
     : (instructors.data?.filter((item) => item.is_available_for_booking) ?? []);
@@ -89,7 +92,7 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
   });
   const [slot, setSlot] = useState('');
   const settings = useSettingsQuery(undefined, { skip: publicMode });
-  const publicSettings = usePublicBookingSettingsQuery(undefined, { skip: !publicMode });
+  const publicSettings = usePublicBookingSettingsQuery(organizationSlug, { skip: !publicMode });
   // The academy default applies until the admin picks another length.
   const [chosenDuration, setChosenDuration] = useState<number | null>(null);
   const duration =
@@ -102,7 +105,7 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
   const [create, result] = useCreateAppointmentMutation();
   const [createPublic, publicResult] = useCreatePublicAppointmentMutation();
   const instructor = availableInstructors.find((item) => item.id === instructorId);
-  const slotArgs = { instructorId, start: day, end: day, duration };
+  const slotArgs = { instructorId, start: day, end: day, duration, organization: organizationSlug };
   const privateSlotQuery = useAvailableSlotsQuery(slotArgs, {
     skip: publicMode || !instructorId || step !== 1,
     pollingInterval: 15_000,
@@ -160,6 +163,7 @@ export function BookingPage({ publicMode = false }: { publicMode?: boolean } = {
             notes,
             website: website ?? '',
             idempotencyKey: idempotencyKey.current,
+            organization: organizationSlug,
           }).unwrap()
         : await create({
             instructor_id: instructorId,

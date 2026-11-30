@@ -52,6 +52,7 @@ export type PublicBookingReceipt = {
   status_token: string | null;
 };
 export type PublicBookingSettings = {
+  organization: { name: string; slug: string; timezone: string; country_code: string | null };
   demo_duration_minutes: number;
   request_hold_hours: number;
   academy_contact_phone: string | null;
@@ -60,6 +61,7 @@ export type PublicBookingSettings = {
 };
 export type BookingStatus = {
   reference: string;
+  organization_name: string;
   status: AppointmentStatus;
   next_steps: string;
   starts_at: string;
@@ -128,16 +130,21 @@ export const appointmentApi = api.injectEndpoints({
     }),
     publicAvailableSlots: build.query<
       { timezone: string; slots: string[] },
-      { instructorId: string; start: string; end: string; duration?: number }
+      { instructorId: string; start: string; end: string; duration?: number; organization?: string | undefined }
     >({
-      query: ({ instructorId, start, end, duration }) => ({
+      query: ({ instructorId, start, end, duration, organization }) => ({
         url: `/public/instructors/${instructorId}/available-slots`,
-        params: { start_date: start, end_date: end, duration_minutes: duration },
+        params: {
+          start_date: start,
+          end_date: end,
+          duration_minutes: duration,
+          ...(organization ? { organization } : {}),
+        },
       }),
       providesTags: (_result, _error, arg) => [{ type: 'Availability', id: arg.instructorId }],
     }),
-    publicBookingSettings: build.query<PublicBookingSettings, void>({
-      query: () => '/public/booking-settings',
+    publicBookingSettings: build.query<PublicBookingSettings, string | undefined>({
+      query: (organization) => ({ url: '/public/booking-settings', params: organization ? { organization } : {} }),
     }),
     bookingStatus: build.query<BookingStatus, string>({
       query: (token) => ({ url: '/public/bookings/status', headers: { 'X-Booking-Token': token } }),
@@ -197,11 +204,13 @@ export const appointmentApi = api.injectEndpoints({
         notes?: string | undefined;
         website: string;
         idempotencyKey: string;
+        organization?: string | undefined;
       }
     >({
-      query: ({ idempotencyKey, ...body }) => ({
+      query: ({ idempotencyKey, organization, ...body }) => ({
         url: '/public/appointments',
         method: 'POST',
+        params: organization ? { organization } : {},
         body,
         headers: { 'Idempotency-Key': idempotencyKey },
       }),

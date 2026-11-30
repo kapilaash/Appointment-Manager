@@ -11,7 +11,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import settings
 
-ISSUER = "Thirumal Chess Academy"
+ISSUER = "Infinity Scheduler"
 RECOVERY_CODE_COUNT = 10
 
 

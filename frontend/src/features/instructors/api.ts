@@ -58,7 +58,10 @@ export type AvailabilityException = {
 export const instructorApi = api.injectEndpoints({
   endpoints: (build) => ({
     instructors: build.query<Instructor[], void>({ query: () => '/instructors', providesTags: ['Instructor'] }),
-    publicBookingInstructors: build.query<PublicBookingInstructor[], void>({ query: () => '/public/instructors' }),
+    /** Coaches on an organisation's public booking page (web name; the default organisation if omitted). */
+    publicBookingInstructors: build.query<PublicBookingInstructor[], string | undefined>({
+      query: (organization) => ({ url: '/public/instructors', params: organization ? { organization } : {} }),
+    }),
     updateInstructor: build.mutation<
       Partial<Instructor> & { pending_request_id?: string | null },
       {

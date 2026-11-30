@@ -25,14 +25,14 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
   const adminContext = await browser.newContext();
   const admin = await adminContext.newPage();
   await signIn(admin, adminEmail, adminPassword);
-  await expect(admin.getByText('Academy workspace')).toBeVisible();
+  await expect(admin.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
   const coachContext = await browser.newContext();
   const userId = await createCoach(admin, adminContext, coachContext, email, name, firstPassword);
 
   try {
     const page = await coachContext.newPage();
     await signIn(page, email, firstPassword);
-    await expect(page.getByText('Academy workspace')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
 
     // --- Change password from the account menu. ---
     await page.getByRole('button', { name: 'Account menu' }).click();
@@ -69,7 +69,7 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
     await page.getByRole('button', { name: /Use a recovery code/ }).click();
     await page.getByLabel('Recovery code').fill(recoveryCode);
     await page.getByRole('button', { name: 'Verify and sign in' }).click();
-    await expect(page.getByText('Academy workspace')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
     await signOut(page);
 
     // --- Forgot password: email link via Mailpit, then the second step still applies. ---
@@ -83,7 +83,7 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
       .poll(async () => (await mailTo(page.request, email)).length, { timeout: 30_000 })
       .toBeGreaterThan(before);
     const resetMail = (await mailTo(page.request, email)).find(
-      (message) => message.Subject === 'Reset your Thirumal Chess Academy password',
+      (message) => message.Subject === 'Reset your Infinity Scheduler password',
     );
     expect(resetMail).toBeTruthy();
     const link = (await mailText(page.request, resetMail!.ID)).match(
@@ -99,14 +99,14 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
     await signIn(page, email, thirdPassword);
     await page.getByLabel('Authentication code').fill(totp(secret, Date.now() + 30_000));
     await page.getByRole('button', { name: 'Verify and sign in' }).click();
-    await expect(page.getByText('Academy workspace')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
 
     // Security notices were emailed for every change.
     await expect
       .poll(async () => (await mailTo(page.request, email)).map((message) => message.Subject), { timeout: 45_000 })
       .toEqual(
         expect.arrayContaining([
-          'Your Thirumal Chess Academy password was changed',
+          'Your Infinity Scheduler password was changed',
           'Two-step sign-in is now on for your account',
         ]),
       );

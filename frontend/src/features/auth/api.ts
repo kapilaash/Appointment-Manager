@@ -1,16 +1,56 @@
 import { api } from '../../app/store/api';
 import type { ThemePreference } from '../appearance/ThemeContext';
 
+export type OrganizationStatus = 'pending' | 'active' | 'suspended' | 'declined';
+/** One organisation the person belongs to, with their role there. */
+export type OrganizationSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  status: OrganizationStatus;
+  role: 'admin' | 'coach';
+};
+
 export type User = {
   id: string;
   email: string;
   full_name?: string;
-  role: 'admin' | 'instructor';
+  /** Role in the active organisation; null when there is no active (approved) organisation. */
+  role: 'admin' | 'instructor' | null;
   instructor_profile?: { timezone: string; country_code: string | null } | null;
   /** Appearance saved on the account; null until the user picks one. */
   theme_preference?: ThemePreference | null;
   mfa_enabled?: boolean;
+  /** The separate account that runs Infinity Scheduler (owner console). */
+  is_platform_owner?: boolean;
+  has_password?: boolean;
+  google_linked?: boolean;
+  /** The organisation this session works in (may be waiting for approval) and all others. */
+  organization?: OrganizationSummary | null;
+  organizations?: OrganizationSummary[];
 };
+
+export type PlatformInfo = {
+  product_name: string;
+  email_enabled: boolean;
+  google_enabled: boolean;
+  registration_open: boolean;
+};
+
+export type OrganizationDetailsInput = {
+  name: string;
+  slug: string;
+  country_code: string;
+  timezone: string;
+  contact_phone?: string | undefined;
+};
+
+/** Start (or link) Google sign-in: a full-page redirect to Google and back. */
+export function googleSignInUrl(intent: 'signin' | 'register' | 'invite', invitation?: string) {
+  const params = new URLSearchParams({ intent });
+  if (invitation) params.set('invitation', invitation);
+  return `/api/v1/auth/google/start?${params.toString()}`;
+}
 
 /** Returned by /auth/login when the password was right but a second step is needed. */
 export type MfaChallenge = { mfa_required: true; mfa_token: string };
@@ -29,6 +69,48 @@ export type SecurityOverview = {
 export const authApi = api.injectEndpoints({
   endpoints: (build) => ({
     me: build.query<User, void>({ query: () => '/auth/me', providesTags: ['Dashboard'] }),
+    platformInfo: build.query<PlatformInfo, void>({ query: () => '/public/platform' }),
+    switchOrganization: build.mutation<User, string>({
+      query: (organization_id) => ({ url: '/auth/me/organization', method: 'POST', body: { organization_id } }),
+      // Everything on screen belongs to the previous organisation: start fresh.
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(authApi.util.resetApiState());
+      },
+    }),
+    sendEmailCode: build.mutation<{ message: string }, { email: string }>({
+      query: (body) => ({ url: '/auth/email-codes', method: 'POST', body }),
+    }),
+    verifyEmailCode: build.mutation<{ ticket: string; email: string }, { email: string; code: string }>({
+      query: (body) => ({ url: '/auth/email-codes/verify', method: 'POST', body }),
+    }),
+    verifiedEmail: build.query<{ email: string; name: string; via: 'email' | 'google' }, string>({
+      query: (ticket) => ({ url: '/auth/verified-email', params: { ticket } }),
+    }),
+    slugCheck: build.query<
+      { slug: string; available: boolean; problem: string | null; suggestion: string },
+      { slug?: string; name?: string }
+    >({
+      query: (params) => ({ url: '/public/organizations/slug-check', params }),
+    }),
+    registerOrganization: build.mutation<
+      User,
+      { ticket: string; full_name: string; password?: string | undefined; organization: OrganizationDetailsInput }
+    >({
+      query: (body) => ({ url: '/organizations/register', method: 'POST', body }),
+      invalidatesTags: ['Dashboard'],
+    }),
+    createOrganization: build.mutation<User, { organization: OrganizationDetailsInput }>({
+      query: (body) => ({ url: '/organizations', method: 'POST', body }),
+      invalidatesTags: ['Dashboard'],
+    }),
+    acceptInvitation: build.mutation<User, { token: string }>({
+      query: (body) => ({ url: '/auth/invitations/accept', method: 'POST', body }),
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(authApi.util.resetApiState());
+      },
+    }),
     login: build.mutation<User | MfaChallenge, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
       // Only a completed sign-in creates a session worth reloading the account for.
@@ -98,6 +180,15 @@ export const authApi = api.injectEndpoints({
 
 export const {
   useMeQuery,
+  usePlatformInfoQuery,
+  useSwitchOrganizationMutation,
+  useSendEmailCodeMutation,
+  useVerifyEmailCodeMutation,
+  useVerifiedEmailQuery,
+  useSlugCheckQuery,
+  useRegisterOrganizationMutation,
+  useCreateOrganizationMutation,
+  useAcceptInvitationMutation,
   useLoginMutation,
   useLoginSecondStepMutation,
   useLogoutMutation,

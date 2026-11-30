@@ -4,6 +4,16 @@ const admin = {
   id: 'admin-theme-test',
   email: 'admin@example.com',
   role: 'admin',
+  organization: {
+    id: 'org-1',
+    name: 'Thirumal Chess Academy',
+    slug: 'thirumal-chess-academy',
+    status: 'active',
+    role: 'admin',
+  },
+  organizations: [
+    { id: 'org-1', name: 'Thirumal Chess Academy', slug: 'thirumal-chess-academy', status: 'active', role: 'admin' },
+  ],
 };
 
 const coach = {
@@ -11,6 +21,16 @@ const coach = {
   email: 'coach@example.com',
   role: 'instructor',
   instructor_profile: { timezone: 'America/New_York', country_code: 'US' },
+  organization: {
+    id: 'org-1',
+    name: 'Thirumal Chess Academy',
+    slug: 'thirumal-chess-academy',
+    status: 'active',
+    role: 'coach',
+  },
+  organizations: [
+    { id: 'org-1', name: 'Thirumal Chess Academy', slug: 'thirumal-chess-academy', status: 'active', role: 'coach' },
+  ],
 };
 
 async function mockWorkspace(page: import('@playwright/test').Page, user: typeof admin | typeof coach) {
@@ -139,7 +159,7 @@ test('coaches receive coach guidance and only their permitted pages in mobile na
   const mobileMore = page.getByRole('navigation', { name: 'More workspace pages' });
   await expect(mobileMore.getByRole('link', { name: 'Help & guides' })).toBeVisible();
   await expect(mobileMore.getByRole('link', { name: 'Book a demo' })).toHaveCount(0);
-  await expect(mobileMore.getByRole('link', { name: 'Coach accounts' })).toHaveCount(0);
+  await expect(mobileMore.getByRole('link', { name: 'Team' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

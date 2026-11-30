@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeftRight,
+  Building2,
   CalendarDays,
   CalendarPlus,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
   Download,
+  FileClock,
+  Gauge,
+  Layers,
   Clock3,
   Crown,
   GraduationCap,
@@ -16,14 +21,17 @@ import {
   LogOut,
   Palette,
   Settings,
+  Ticket,
   UserCircle,
   Users,
 } from 'lucide-react';
-import { useLogoutMutation, useMeQuery } from '../../features/auth/api';
+import { useLogoutMutation, useMeQuery, useSwitchOrganizationMutation, type User } from '../../features/auth/api';
 import { ThemeProvider } from '../../features/appearance/ThemeContext';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { useInstallAction } from '../../features/install/useInstallAction';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
+import { OrganizationGate } from '../../features/organization/OrganizationGate';
+import { PENDING_INVITATION_KEY } from '../../lib/invitations';
 import { usePushDeviceSync } from '../../features/notifications/usePushDeviceSync';
 import { usePendingChangeRequestCountQuery } from '../../features/requests/api';
 import { cn } from '../../lib/cn';
@@ -39,14 +47,25 @@ const adminLinks = [
   { to: '/book', label: 'Book a demo', icon: CalendarPlus },
   { to: '/requests', label: 'Approvals', icon: ClipboardCheck },
   { to: '/instructors', label: 'Instructors', icon: Users },
-  { to: '/coaches', label: 'Coach accounts', icon: Users },
+  { to: '/coaches', label: 'Team', icon: Users },
   { to: '/students', label: 'Students', icon: GraduationCap },
   { to: '/team', label: 'Team availability', icon: LayoutGrid },
   { to: '/availability', label: 'Availability', icon: Clock3 },
   { to: '/profile', label: 'My profile', icon: UserCircle },
   { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+  { to: '/organization', label: 'Organisation & plan', icon: Building2 },
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/help', label: 'Help & guides', icon: CircleHelp },
+];
+// The platform owner runs Infinity Scheduler itself; they don't work inside an organisation.
+const ownerLinks = [
+  { to: '/owner', label: 'Owner overview', icon: Gauge },
+  { to: '/owner/organizations', label: 'Organisations', icon: Building2 },
+  { to: '/owner/seat-requests', label: 'Seat requests', icon: Ticket },
+  { to: '/owner/plans', label: 'Plans & prices', icon: Layers },
+  { to: '/owner/audit', label: 'Audit log', icon: FileClock },
+  { to: '/profile', label: 'My profile', icon: UserCircle },
+  { to: '/settings', label: 'Appearance', icon: Settings },
 ];
 const instructorLinks = [
   { to: '/', label: 'My dashboard', icon: LayoutDashboard },
@@ -73,17 +92,12 @@ function initials(name: string | undefined, email: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[1]?.[0] ?? '') : '')).toUpperCase() || '?';
 }
 
-function AccountMenu({
-  name,
-  email,
-  role,
-  onSignOut,
-}: {
-  name: string | undefined;
-  email: string;
-  role: string;
-  onSignOut: () => void;
-}) {
+function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const name = user.full_name;
+  const email = user.email;
+  const role = user.is_platform_owner ? 'platform owner' : user.role === 'instructor' ? 'coach' : (user.role ?? '');
+  const otherOrganizations = (user.organizations ?? []).filter((item) => item.id !== user.organization?.id);
+  const [switchOrganization] = useSwitchOrganizationMutation();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -150,9 +164,35 @@ function AccountMenu({
           <div className="border-b border-neutral-100 px-3 pb-2.5 pt-2">
             <p className="truncate text-sm font-semibold text-neutral-900">{name || email}</p>
             <p className="truncate text-xs text-neutral-500">
-              {email} · <span className="capitalize">{role === 'instructor' ? 'coach' : role}</span>
+              {email} · <span className="capitalize">{role}</span>
             </p>
+            {user.organization && (
+              <p className="mt-1 truncate text-xs font-medium text-accent-700">{user.organization.name}</p>
+            )}
           </div>
+          {otherOrganizations.length > 0 && (
+            <div className="border-b border-neutral-100 py-1.5">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                Switch organisation
+              </p>
+              {otherOrganizations.map((item) => (
+                <button
+                  key={item.id}
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    void switchOrganization(item.id);
+                  }}
+                  className={itemClass}
+                >
+                  <ArrowLeftRight size={16} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                  {item.status !== 'active' && <span className="text-xs text-neutral-500">{item.status}</span>}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="pt-1.5">
             <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className={itemClass}>
               <UserCircle size={16} aria-hidden="true" />
@@ -211,6 +251,17 @@ export function App() {
     refetchOnFocus: true,
   }).data;
   usePushDeviceSync(Boolean(auth.data));
+  const signedIn = Boolean(auth.data);
+  const navigateTo = useNavigate();
+  // Someone who signed in to accept an invitation goes back to it.
+  useEffect(() => {
+    if (!signedIn) return;
+    const pending = sessionStorage.getItem(PENDING_INVITATION_KEY);
+    if (pending) {
+      sessionStorage.removeItem(PENDING_INVITATION_KEY);
+      navigateTo(`/register/coach#token=${encodeURIComponent(pending)}`);
+    }
+  }, [signedIn, navigateTo]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -254,9 +305,23 @@ export function App() {
   }
 
   const user = auth.data;
+  const owner = Boolean(user.is_platform_owner);
+  // People whose organisation isn't active (or who have none) see its status instead.
+  if (!owner && user.organization?.status !== 'active') {
+    return (
+      <ThemeProvider userId={user.id} savedPreference={user.theme_preference} savedAt={auth.startedTimeStamp}>
+        <OrganizationGate user={user} onSignOut={() => void signOut()} />
+      </ThemeProvider>
+    );
+  }
+  const ownerPage = location.pathname.startsWith('/owner');
+  if (owner && !ownerPage && !['/profile', '/settings', '/help'].includes(location.pathname)) {
+    return <Navigate to="/owner" replace />;
+  }
+  if (!owner && ownerPage) return <Navigate to="/" replace />;
   const requestsPath = user.role === 'admin' ? '/requests' : '/my-requests';
   const pendingCount = (pending?.pending ?? 0) + (pending?.booking_requests ?? 0);
-  const links = (user.role === 'admin' ? adminLinks : instructorLinks).map((link) => ({
+  const links = (owner ? ownerLinks : user.role === 'admin' ? adminLinks : instructorLinks).map((link) => ({
     ...link,
     badge: link.to === requestsPath ? pendingCount : 0,
   }));
@@ -278,10 +343,11 @@ export function App() {
               <span className="theme-brand-mark grid h-10 w-10 place-items-center rounded-xl bg-accent text-on-accent shadow-sm">
                 <Crown size={19} />
               </span>
-              <span className="text-sm font-semibold leading-tight text-neutral-900">
-                Thirumal Chess
-                <br />
-                Academy
+              <span className="min-w-0 leading-tight">
+                <span className="block text-sm font-semibold text-neutral-900">Infinity Scheduler</span>
+                <span className="block truncate text-xs text-neutral-500">
+                  {owner ? 'Platform owner' : user.organization?.name}
+                </span>
               </span>
             </Link>
             <div className="px-4 pt-7">
@@ -349,7 +415,9 @@ export function App() {
           <div className="lg:pl-64">
             <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-neutral-200 bg-surface/90 px-5 backdrop-blur-md sm:px-8">
               <div>
-                <p className="text-xs text-neutral-500">Academy workspace</p>
+                <p className="max-w-[46vw] truncate text-xs text-neutral-500 sm:max-w-none">
+                  {owner ? 'Infinity Scheduler · owner console' : user.organization?.name}
+                </p>
                 <h1 className="mt-0.5 text-lg font-semibold text-neutral-900">{title}</h1>
               </div>
               <div className="flex items-center gap-2 sm:gap-3">
@@ -357,15 +425,10 @@ export function App() {
                 <div className="hidden text-right sm:block">
                   <p className="text-sm font-medium text-neutral-800">{user.full_name || user.email}</p>
                   <p className="text-xs capitalize text-neutral-500">
-                    {user.role === 'instructor' ? 'Coach' : user.role}
+                    {owner ? 'Platform owner' : user.role === 'instructor' ? 'Coach' : user.role}
                   </p>
                 </div>
-                <AccountMenu
-                  name={user.full_name}
-                  email={user.email}
-                  role={user.role}
-                  onSignOut={() => void signOut()}
-                />
+                <AccountMenu user={user} onSignOut={() => void signOut()} />
               </div>
             </header>
             <main

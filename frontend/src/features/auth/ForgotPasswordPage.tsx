@@ -1,15 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { MailCheck } from 'lucide-react';
 import { AuthLayout } from '../../components/layout/AuthLayout';
-import { usePublicBookingSettingsQuery } from '../appointments/api';
-import { useRequestPasswordResetMutation } from './api';
+import { usePlatformInfoQuery, useRequestPasswordResetMutation } from './api';
 
 /** Works for admins and coaches; the reply never reveals whether an account exists. */
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [requestReset, result] = useRequestPasswordResetMutation();
   // Without email, reset links come from an academy admin instead.
-  const emailEnabled = usePublicBookingSettingsQuery().data?.email_enabled !== false;
+  const emailEnabled = usePlatformInfoQuery().data?.email_enabled !== false;
 
   async function submit(event: FormEvent) {
     event.preventDefault();

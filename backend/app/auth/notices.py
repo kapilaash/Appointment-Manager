@@ -12,14 +12,14 @@ MFA_DISABLED = "account.mfa_disabled"
 RECOVERY_CODES_REGENERATED = "account.recovery_codes_regenerated"
 
 SUBJECTS = {
-    PASSWORD_CHANGED: "Your Thirumal Chess Academy password was changed",
+    PASSWORD_CHANGED: "Your Infinity Scheduler password was changed",
     MFA_ENABLED: "Two-step sign-in is now on for your account",
     MFA_DISABLED: "Two-step sign-in was turned off for your account",
     RECOVERY_CODES_REGENERATED: "New two-step sign-in recovery codes were created",
 }
 
 BODIES = {
-    PASSWORD_CHANGED: "The password for your Thirumal Chess Academy account was just changed.",
+    PASSWORD_CHANGED: "The password for your Infinity Scheduler account was just changed.",
     MFA_ENABLED: "Two-step sign-in was turned on. Signing in now also needs a code from your authenticator app.",
     MFA_DISABLED: "Two-step sign-in was turned off. Signing in now needs only your password.",
     RECOVERY_CODES_REGENERATED: "New recovery codes were created for your account. Your previous codes no longer work.",

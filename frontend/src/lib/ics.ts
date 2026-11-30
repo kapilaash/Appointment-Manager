@@ -33,7 +33,7 @@ export function calendarFile({
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Thirumal Chess Academy//Scheduling//EN',
+    'PRODID:-//Infinity Scheduler//Booking//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -80,7 +80,7 @@ export function addToCalendar({
     calendarFile({
       uid: reference,
       title: confirmed ? 'Chess demo class' : 'Chess demo class (awaiting confirmation)',
-      description: `Coach: ${coachName}\nBooking reference: ${reference}\nThirumal Chess Academy`,
+      description: `Coach: ${coachName}\nBooking reference: ${reference}\nBooked with Infinity Scheduler`,
       start: new Date(starts_at),
       end: new Date(ends_at),
       tentative: !confirmed,

@@ -107,7 +107,7 @@ function ChangePasswordCard() {
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { notify } = useToast();
   const [saved, setSaved] = useState(false);
-  const text = `Thirumal Chess Academy recovery codes\nEach code works once. Keep them somewhere safe and private.\n\n${codes.join('\n')}\n`;
+  const text = `Infinity Scheduler recovery codes\nEach code works once. Keep them somewhere safe and private.\n\n${codes.join('\n')}\n`;
 
   async function copy() {
     try {
@@ -272,7 +272,7 @@ function TwoStepCard() {
         <div className="mt-5 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-start">
           <img
             src={qrImage}
-            alt="QR code to add Thirumal Chess Academy to your authenticator app"
+            alt="QR code to add Infinity Scheduler to your authenticator app"
             className="h-44 w-44 rounded-xl bg-white p-2 ring-1 ring-neutral-200"
           />
           <form onSubmit={(event) => void confirmSetup(event)}>

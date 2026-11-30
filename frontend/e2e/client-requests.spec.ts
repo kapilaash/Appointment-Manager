@@ -38,7 +38,7 @@ test('a client request holds the slot until an admin confirms or declines it, an
   const adminContext = await browser.newContext();
   const admin = await adminContext.newPage();
   await signIn(admin, adminEmail, adminPassword);
-  await expect(admin.getByText('Academy workspace')).toBeVisible();
+  await expect(admin.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible();
   let coachUserId = '';
 
   try {

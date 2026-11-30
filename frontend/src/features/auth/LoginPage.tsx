@@ -2,7 +2,14 @@ import React, { useState } from 'react';
 import { KeyRound, Mail, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { AuthLayout } from '../../components/layout/AuthLayout';
 import { PasswordField } from '../../components/ui/PasswordField';
-import { isMfaChallenge, useLoginMutation, useLoginSecondStepMutation } from './api';
+import {
+  googleSignInUrl,
+  isMfaChallenge,
+  useLoginMutation,
+  useLoginSecondStepMutation,
+  usePlatformInfoQuery,
+} from './api';
+import { GoogleButton } from './GoogleButton';
 import { formatLoginError } from './formatLoginError';
 import { SavedBookingLinks } from '../appointments/SavedBookingLinks';
 
@@ -34,6 +41,18 @@ export const LoginPage: React.FC = () => {
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [login, { isLoading, error }] = useLoginMutation();
   const [verify, verifyResult] = useLoginSecondStepMutation();
+  const platform = usePlatformInfoQuery();
+  // Back from Google: explain what happened (the address bar is cleaned up below).
+  const [googleNotice] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get('google');
+    if (outcome === 'cancelled') return 'Google sign-in was cancelled.';
+    if (outcome === 'failed') return params.get('message') || 'Google sign-in didn’t work. Please try again.';
+    return null;
+  });
+  React.useEffect(() => {
+    if (googleNotice) window.history.replaceState(null, '', window.location.pathname);
+  }, [googleNotice]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,7 +95,7 @@ export const LoginPage: React.FC = () => {
         subtitle={
           useRecoveryCode
             ? 'Enter one of the recovery codes you saved when you turned on two-step sign-in.'
-            : 'Open your authenticator app and enter the 6-digit code for Thirumal Chess Academy.'
+            : 'Open your authenticator app and enter the 6-digit code for Infinity Scheduler.'
         }
         footer={
           <button type="button" onClick={startOver} className={linkClass}>
@@ -147,17 +166,35 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Sign in to manage your coaching sessions and availability."
+      subtitle="Sign in to manage your organisation’s bookings, coaches and availability."
       footer={
-        <>
-          Forgot your password?{' '}
-          <a href="/forgot-password" className={linkClass}>
-            Reset it
-          </a>
-        </>
+        <div className="space-y-2">
+          <p>
+            Forgot your password?{' '}
+            <a href="/forgot-password" className={linkClass}>
+              Reset it
+            </a>
+          </p>
+          <p>
+            New to Infinity Scheduler?{' '}
+            <a href="/register" className={linkClass}>
+              Register your organisation
+            </a>
+          </p>
+        </div>
       }
     >
-      {errorMessage && <ErrorBox message={errorMessage} />}
+      {(errorMessage ?? googleNotice) && <ErrorBox message={(errorMessage ?? googleNotice)!} />}
+      {platform.data?.google_enabled && (
+        <div className="mt-7 space-y-5">
+          <GoogleButton href={googleSignInUrl('signin')} label="Sign in with Google" />
+          <div className="flex items-center gap-3 text-xs text-neutral-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-neutral-200" />
+            or
+            <span className="h-px flex-1 bg-neutral-200" />
+          </div>
+        </div>
+      )}
       <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
         <div>
           <label htmlFor="login-email" className="block text-sm font-semibold text-neutral-800">
@@ -185,7 +222,7 @@ export const LoginPage: React.FC = () => {
             />
           </div>
           <p id="login-email-hint" className="mt-1.5 text-xs text-neutral-500">
-            Your username is the email address your academy registered you with.
+            Your username is your email address.
           </p>
         </div>
         <PasswordField
