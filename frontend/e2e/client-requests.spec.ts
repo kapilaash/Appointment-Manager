@@ -17,6 +17,9 @@ async function requestDemo(client: Page, coachId: string, clientName: string, da
   await client.getByRole('button', { name: 'Continue' }).click();
   await client.getByLabel('Student name').fill(clientName);
   await client.getByLabel('Phone number').fill(clientPhone);
+  // A browser set to UTC cannot suggest a country, so choose it as a client would.
+  await client.getByLabel("Student's country").selectOption('GB');
+  await client.getByLabel('Student time zone').selectOption('Europe/London');
   await client.getByRole('button', { name: 'Review booking' }).click();
   await expect(client.getByText('This sends a request.')).toBeVisible();
   await client.getByRole('button', { name: 'Send booking request' }).click();
