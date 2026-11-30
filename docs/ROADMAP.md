@@ -41,8 +41,8 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Core scheduling, approvals for coach changes, themes, premium UI | Done (on GitHub) |
 | Passwords, 2-step sign-in, screenshot/accessibility checks, backups drill | Done (on GitHub) |
 | Works without email: installable app, push, bell, client booking requests, WhatsApp follow-up | Done (on GitHub, `2cee29d`) |
-| Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security) | In progress |
-| Registration with Google or emailed code; organisation approval | Planned |
+| Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Backend done (local, `639a4ce`); screens in progress |
+| Registration with Google or emailed code; organisation approval | In progress |
 | Plans, seat requests, owner console, audit log | Planned |
 | Razorpay Premium upgrades (test mode) | Planned |
 | Oracle server (private mode, backups to Object Storage, uptime alerts) | Waiting for the owner to create the server |

@@ -17,6 +17,11 @@ How one deployment serves many organisations safely. Read with `docs/ROADMAP.md`
 - PostgreSQL superusers always bypass RLS. The app therefore runs queries as the non-superuser
   role `infinity_app` (`SET ROLE` on each pooled connection when `DB_SET_ROLE` is configured;
   in production the app's own login role is already a non-superuser).
+- What RLS protects against: application bugs (a query that forgets its organisation filter).
+  It is not a barrier against someone with direct database access, who could set
+  `app.bypass_rls` themselves; database credentials stay on the server. Read-only tools such as
+  DBeaver see no organisation rows unless the session runs `SET app.bypass_rls = 'on'` (or
+  `SET app.org_id = '<organisation id>'`) first.
 - Tables that are **not** organisation-owned: `users` (people are global), `organizations`,
   `memberships`, `plans`, `seat_requests`, `platform_audit_events`, `push_subscriptions`
   (a device belongs to a person), `account_tokens` (carry an optional organisation).

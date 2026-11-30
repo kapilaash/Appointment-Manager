@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -35,7 +36,7 @@ from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment, ChangeRequest, NotificationEvent, OutboxEvent
 from app.search.indexing import rebuild_appointment_index, sync_appointment
 from app.search.meili import SEARCH_EVENT_TYPE, ensure_appointment_index
-from app.tenancy import BYPASS_KEY, bind_organization, current_organization_id
+from app.tenancy import BYPASS_KEY, bind_organization, bypass_scope, current_organization_id
 from app.users.models import Instructor, User
 from app.workers.maintenance import run_purge
 from app.workers.metrics import (
@@ -276,6 +277,114 @@ async def _deliver_account_event(db: Any, *, event_key: str, event_type: str, us
     )
 
 
+PLATFORM_TEXTS = {
+    "platform.organization_registered": (
+        "New organisation waiting for approval",
+        "{name} ({slug}) registered. Review it in the owner console.",
+        "/owner/organizations?status=pending",
+    ),
+    "platform.seat_request_submitted": (
+        "Seat request",
+        "{name} asked for more seats.",
+        "/owner/seat-requests",
+    ),
+}
+ORGANIZATION_TEXTS = {
+    "organization.approved": (
+        "Your organisation is approved",
+        (
+            "Welcome to Infinity Scheduler! {name} is ready: invite your coaches and share "
+            "your booking page."
+        ),
+        "/",
+    ),
+    "organization.declined": (
+        "Organisation registration declined",
+        "{name} wasn't approved. {note}",
+        "/",
+    ),
+    "organization.suspended": (
+        "Organisation suspended",
+        "{name} has been suspended. {note}",
+        "/",
+    ),
+    "organization.reactivated": ("Organisation reactivated", "{name} is active again.", "/"),
+    "organization.seat_request_decided": (
+        "Seat request {outcome}",
+        "Your request for more seats was {outcome}. {note}",
+        "/organization",
+    ),
+    "organization.plan_changed": (
+        "Plan changed",
+        "{name} is now on the {plan} plan.",
+        "/organization",
+    ),
+}
+
+
+async def _deliver_platform_event(
+    db: Any, *, event_key: str, event_type: str, payload: dict[str, Any]
+) -> None:
+    """Alerts for the platform owner (no organisation) and for an organisation's admins."""
+    from app.organizations.models import Organization
+
+    await bypass_scope(db)
+    organization = await db.get(Organization, UUID(payload["organization_id"]))
+    if organization is None:
+        return
+    values = {
+        "name": organization.name,
+        "slug": organization.slug,
+        "note": payload.get("note") or "",
+        "outcome": payload.get("outcome") or "",
+        "plan": payload.get("plan") or organization.plan.name,
+    }
+    if event_type in PLATFORM_TEXTS:
+        title, body, link = (part.format(**values) for part in PLATFORM_TEXTS[event_type])
+        people = list(
+            (
+                await db.scalars(
+                    select(User).where(User.is_platform_owner.is_(True), User.is_active.is_(True))
+                )
+            ).all()
+        )
+        await bind_organization(db, None)
+        addresses = [person.email for person in people]
+        if settings.PLATFORM_OWNER_EMAIL:
+            addresses.append(settings.PLATFORM_OWNER_EMAIL)
+        subject_ids: dict[str, Any] = {"user_id": people[0].id} if people else {}
+    elif event_type in ORGANIZATION_TEXTS:
+        title, body, link = (
+            part.format(**values).strip() for part in ORGANIZATION_TEXTS[event_type]
+        )
+        people = await active_admins(db, organization.id)
+        await bind_organization(db, organization.id)
+        addresses = [person.email for person in people]
+        subject_ids = {"user_id": people[0].id} if people else {}
+    else:
+        raise ValueError(f"Unsupported platform event: {event_type}")
+    await alert_users(
+        db,
+        users=people,
+        alert=Alert(ACCOUNT, title, body, link),
+        event_key=event_key,
+        event_type=event_type,
+        subject=subject_ids,
+    )
+    if not subject_ids:
+        return
+    for address in dict.fromkeys(addresses):
+        await _send_once(
+            db,
+            address=address,
+            subject=title,
+            body=f"{body}\n\n{settings.FRONTEND_URL.rstrip('/')}{link}\n\nInfinity Scheduler",
+            event_key=event_key,
+            event_type=event_type,
+            **subject_ids,
+        )
+
+
 async def _active_admins(db: Any) -> list[User]:
     """Admins of the organisation this event belongs to."""
     organization_id = current_organization_id(db)
@@ -470,7 +579,11 @@ async def _process_outbox(ctx: dict[str, Any]) -> int:
             # account-level notices).
             await bind_organization(db, event_organization)
             try:
-                if event_type.startswith(ACCOUNT_EVENT_PREFIX):
+                if event_type.startswith(("platform.", "organization.")):
+                    await _deliver_platform_event(
+                        db, event_key=event_key, event_type=event_type, payload=event_payload
+                    )
+                elif event_type.startswith(ACCOUNT_EVENT_PREFIX):
                     await _deliver_account_event(
                         db, event_key=event_key, event_type=event_type, user_id=appointment_id
                     )

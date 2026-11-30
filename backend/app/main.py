@@ -26,6 +26,9 @@ from app.observability.metrics import (
     API_UPTIME_HEARTBEAT_SUCCESS,
     RequestMetricsMiddleware,
 )
+from app.organizations.platform_routes import router as platform_router
+from app.organizations.registration_routes import router as registration_router
+from app.organizations.routes import router as organization_router
 from app.scheduling.booking_requests_routes import router as booking_requests_router
 from app.scheduling.requests_routes import router as change_requests_router
 from app.scheduling.routes import router as scheduling_router
@@ -104,6 +107,9 @@ app.include_router(scheduling_router)
 app.include_router(change_requests_router)
 app.include_router(booking_requests_router)
 app.include_router(notifications_router)
+app.include_router(registration_router)
+app.include_router(organization_router)
+app.include_router(platform_router)
 app.add_middleware(RequestMetricsMiddleware)
 app.mount("/metrics", make_asgi_app())
 
