@@ -6,6 +6,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import app.auth.models
+import app.insights.models
 import app.notifications.models
 import app.scheduling.models
 

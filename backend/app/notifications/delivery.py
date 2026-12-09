@@ -7,9 +7,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.insights import activity
 from app.notifications.models import Notification, PushSubscription
 from app.notifications.push import PushMessage, PushOutcome, push_enabled, send_push
 from app.scheduling.models import NotificationEvent
+from app.tenancy import current_organization_id
 from app.users.models import User
 
 # Notification types people can switch off. Missing keys in User.notification_prefs mean "on".
@@ -141,7 +143,11 @@ async def push_once(
     outcome = await send_push(
         endpoint=device.endpoint, p256dh=device.p256dh, auth=device.auth, message=message
     )
-    if outcome is PushOutcome.DELIVERED:
+    delivered = outcome is PushOutcome.DELIVERED
+    await activity.record_activity(
+        db, activity.PUSH_SENT if delivered else activity.PUSH_FAILED, current_organization_id(db)
+    )
+    if delivered:
         record.delivery_status = "provider_accepted"
         device.last_success_at = datetime.now(UTC)
         device.failure_count = 0

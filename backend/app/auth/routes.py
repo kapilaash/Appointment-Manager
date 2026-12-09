@@ -50,6 +50,7 @@ from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.core.security import hash_password, verify_password
 from app.db.session import get_db_session
+from app.insights import activity
 from app.organizations.models import MemberRole, Organization, OrganizationStatus
 from app.organizations.service import join_organization, require_seat
 from app.tenancy import bind_organization
@@ -637,7 +638,9 @@ async def request_password_reset(
         )
         await db.commit()
         logger.warning("password_reset_email_failed", error_type=type(exc).__name__)
+        await activity.count_now(db, activity.EMAIL_FAILED)
         return MessageResponse(message=message)
 
     logger.info("password_reset_email_sent")
+    await activity.count_now(db, activity.EMAIL_SENT)
     return MessageResponse(message=message)

@@ -21,6 +21,7 @@ from app.auth.session_store import close_redis_client, get_redis_client
 from app.billing.routes import router as billing_router
 from app.core.logging import setup_logging
 from app.db.session import engine
+from app.insights.routes import router as insights_router
 from app.notifications.routes import router as notifications_router
 from app.observability.metrics import (
     API_UPTIME_HEARTBEAT_ENABLED,
@@ -111,6 +112,7 @@ app.include_router(notifications_router)
 app.include_router(registration_router)
 app.include_router(organization_router)
 app.include_router(platform_router)
+app.include_router(insights_router)
 app.include_router(billing_router)
 app.add_middleware(RequestMetricsMiddleware)
 app.mount("/metrics", make_asgi_app())

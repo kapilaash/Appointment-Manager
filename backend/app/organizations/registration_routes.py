@@ -29,6 +29,7 @@ from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.core.security import hash_password
 from app.db.session import get_db_session
+from app.insights import activity
 from app.organizations.models import Membership, Organization, OrganizationStatus, Plan
 from app.organizations.service import (
     audit,
@@ -151,7 +152,9 @@ async def check_slug(
 
 
 @router.post("/auth/email-codes", status_code=202)
-async def send_email_code(data: EmailIn, request: Request) -> dict:
+async def send_email_code(
+    data: EmailIn, request: Request, db: AsyncSession = Depends(get_db_session)
+) -> dict:
     """Email a 6-digit code. The reply is the same whether or not an account exists."""
     if not settings.EMAIL_ENABLED:
         raise HTTPException(503, "Email codes aren't available on this server. Use Google instead.")
@@ -167,7 +170,9 @@ async def send_email_code(data: EmailIn, request: Request) -> dict:
         await send_message(build_message(email, subject, body))
     except OSError as exc:
         logger.warning("verification_email_failed", error_type=type(exc).__name__)
+        await activity.count_now(db, activity.EMAIL_FAILED)
         raise HTTPException(503, "The code couldn't be sent. Try again in a moment.") from exc
+    await activity.count_now(db, activity.EMAIL_SENT)
     return {"message": "We sent a 6-digit code. Check your inbox and spam folder."}
 
 

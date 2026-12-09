@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.auth import models as _auth_models  # noqa: F401
 from app.db.base import Base
 from app.db.rls import APP_ROLE, policy_statements, role_statements
+from app.insights import models as _insights_models  # noqa: F401
 from app.notifications import models as _notification_models  # noqa: F401
 from app.organizations import models as _organization_models  # noqa: F401
 from app.scheduling import models as _scheduling_models  # noqa: F401

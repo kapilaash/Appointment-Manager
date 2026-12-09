@@ -16,6 +16,7 @@ from app.auth.notices import ACCOUNT_EVENT_PREFIX, account_notice_email
 from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.db.session import AsyncSessionLocal
+from app.insights import activity
 from app.notifications import booking_texts as texts
 from app.notifications.delivery import (
     ACCOUNT,
@@ -195,6 +196,7 @@ async def _send_once(
         record.delivery_status = "provider_accepted"
         record.provider_reference = message["Message-ID"]
         record.last_error = None
+        await activity.record_activity(db, activity.EMAIL_SENT, current_organization_id(db))
         await db.commit()
 
 
@@ -574,6 +576,10 @@ async def _process_outbox(ctx: dict[str, Any]) -> int:
                 event.processing_status = "processing"
                 event.attempt_count += 1
                 event.processing_started_at = datetime.now(UTC)
+                if event.attempt_count == 1 and event.event_type in activity.BOOKING_METRICS:
+                    # Counted once, when first picked up (commits with the claim), whether or
+                    # not the notifications later succeed.
+                    await activity.record_activity(db, event.event_type, event.organization_id)
                 event_id = event.id
                 event_key = str(event.id)
                 event_type = event.event_type
@@ -632,11 +638,15 @@ async def _process_outbox(ctx: dict[str, Any]) -> int:
                         )
                     )
                 ).all()
+                gave_up = bool(event and event.attempt_count >= 6)
                 for record in pending_records:
-                    record.delivery_status = (
-                        "failed" if event and event.attempt_count >= 6 else "queued"
-                    )
+                    record.delivery_status = "failed" if gave_up else "queued"
                     record.last_error = type(exc).__name__
+                emails_failed = sum(1 for record in pending_records if record.channel == "email")
+                if gave_up and emails_failed:
+                    await activity.record_activity(
+                        db, activity.EMAIL_FAILED, event_organization, emails_failed
+                    )
                 await db.commit()
                 break
     return processed

@@ -18,6 +18,7 @@ from app.auth.tokens import issue_token
 from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.db.session import get_db_session
+from app.insights import activity
 from app.organizations.models import Membership, Organization
 from app.organizations.service import require_seat
 from app.scheduling import change_requests as cr
@@ -88,6 +89,8 @@ def _is_valid_email(value: str) -> bool:
 
 
 async def _email_account_link(
+    db: AsyncSession,
+    organization_id: UUID | None,
     recipient: str,
     purpose: str,
     url: str,
@@ -119,8 +122,10 @@ async def _email_account_link(
             purpose=purpose,
             error_type=type(exc).__name__,
         )
+        await activity.count_now(db, activity.EMAIL_FAILED, organization_id)
         return False
     logger.info("coach_account_link_email_sent", purpose=purpose)
+    await activity.count_now(db, activity.EMAIL_SENT, organization_id)
     return True
 
 
@@ -233,7 +238,13 @@ async def invite_coach(
     await db.commit()
     registration_url = _one_time_url("/register/coach", token)
     email_sent = await _email_account_link(
-        email, "coach_invitation", registration_url, organization=organization.name, role=data.role
+        db,
+        organization.id,
+        email,
+        "coach_invitation",
+        registration_url,
+        organization=organization.name,
+        role=data.role,
     )
     return {
         "email": email,
@@ -404,7 +415,9 @@ async def issue_password_reset(
     )
     await db.commit()
     reset_url = _one_time_url("/reset-password", token)
-    email_sent = await _email_account_link(user.email, "coach_password_reset", reset_url)
+    email_sent = await _email_account_link(
+        db, actor.organization_id, user.email, "coach_password_reset", reset_url
+    )
     return {
         "email": user.email,
         "reset_url": reset_url,

@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     DB_SET_ROLE: str = ""
     # Where new organisations and seat requests are announced (besides the bell).
     PLATFORM_OWNER_EMAIL: str = ""
+    # Days in the owner's Insights (bookings and emails per day) follow this time zone.
+    PLATFORM_TIMEZONE: str = "Asia/Kolkata"
+    # Shown next to "emails today" in Insights (Gmail allows about 500 a day).
+    EMAIL_DAILY_LIMIT: int = Field(default=500, ge=0)
     # Razorpay (Premium subscriptions). Test keys start with rzp_test_. See docs/setup-razorpay.md.
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
