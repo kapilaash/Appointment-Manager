@@ -84,7 +84,7 @@ for (const { name, path, ready, ...options } of pages) {
 
 test('sign-in page looks right', async ({ page }) => {
   await mockApi(page, { signedIn: false });
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('sign-in.png');
@@ -92,14 +92,14 @@ test('sign-in page looks right', async ({ page }) => {
 
 test('sign-in page is accessible', async ({ page }) => {
   await mockApi(page, { signedIn: false });
-  await page.goto('/');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });
 
 for (const theme of themes) {
   test(`notification panel looks right and is accessible (${theme})`, async ({ page }) => {
-    await open(page, '/', 'Upcoming demos', theme);
+    await open(page, '/', 'Upcoming demo classes', theme);
     await page.getByRole('button', { name: 'Notifications, 2 unread' }).click();
     const panel = page.getByRole('region', { name: 'Notifications' });
     await expect(panel.getByText('New demo request')).toBeVisible();
@@ -141,7 +141,7 @@ test.describe('phone bottom sheets', () => {
   });
 
   test('the More menu can also be swiped away', async ({ page }) => {
-    await open(page, '/', 'Upcoming demos', 'light');
+    await open(page, '/', 'Upcoming demo classes', 'light');
     await page.getByRole('button', { name: 'More workspace pages' }).click();
     const menu = page.getByRole('navigation', { name: 'More workspace pages' });
     await expect(menu).toBeVisible();
