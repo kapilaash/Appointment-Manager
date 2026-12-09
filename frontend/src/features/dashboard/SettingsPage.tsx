@@ -18,6 +18,8 @@ const defaults: Settings = {
   buffer_before_minutes: 0,
   buffer_after_minutes: 0,
   request_hold_hours: 24,
+  reminder_first_hours: 24,
+  reminder_second_hours: 2,
   academy_contact_phone: '',
   whatsapp_confirm_template: '',
   whatsapp_decline_template: '',
@@ -28,11 +30,13 @@ type NumberKey = {
 }[keyof Settings];
 
 const fields: { key: NumberKey; label: string; min: number; max: number }[] = [
-  { key: 'demo_duration_minutes', label: 'Class duration (minutes)', min: 15, max: 180 },
+  { key: 'demo_duration_minutes', label: 'Duration (minutes)', min: 15, max: 180 },
   { key: 'slot_interval_minutes', label: 'Start time interval (minutes)', min: 5, max: 180 },
-  { key: 'buffer_before_minutes', label: 'Buffer before class (minutes)', min: 0, max: 120 },
-  { key: 'buffer_after_minutes', label: 'Buffer after class (minutes)', min: 0, max: 120 },
+  { key: 'buffer_before_minutes', label: 'Break before (minutes)', min: 0, max: 120 },
+  { key: 'buffer_after_minutes', label: 'Break after (minutes)', min: 0, max: 120 },
   { key: 'request_hold_hours', label: 'Hold a booking request for (hours)', min: 1, max: 168 },
+  { key: 'reminder_first_hours', label: 'First reminder (hours before, 0 = off)', min: 0, max: 168 },
+  { key: 'reminder_second_hours', label: 'Second reminder (hours before, 0 = off)', min: 0, max: 168 },
 ];
 
 const PREVIEW = {

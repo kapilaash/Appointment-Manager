@@ -235,6 +235,9 @@ class AcademySettingsIn(BaseModel):
     buffer_after_minutes: int = Field(ge=0, le=120)
     # Optional so older clients that only send the four fields above keep working.
     request_hold_hours: int | None = Field(default=None, ge=1, le=168)
+    # Reminders before a booking, in hours (0 switches one off).
+    reminder_first_hours: int | None = Field(default=None, ge=0, le=168)
+    reminder_second_hours: int | None = Field(default=None, ge=0, le=168)
     academy_contact_phone: str | None = Field(default=None, max_length=40)
     whatsapp_confirm_template: str | None = Field(default=None, min_length=10, max_length=500)
     whatsapp_decline_template: str | None = Field(default=None, min_length=10, max_length=500)
@@ -560,6 +563,8 @@ async def apply_reschedule(
     appointment.starts_at = start
     appointment.ends_at = start + timedelta(minutes=duration)
     appointment.reschedule_reason = reason
+    # A new time gets its reminders again.
+    appointment.reminders_sent = []
     appointment.occupied_from = appointment.starts_at
     appointment.occupied_until = appointment.ends_at
     db.add(

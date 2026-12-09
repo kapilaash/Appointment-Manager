@@ -13,6 +13,9 @@ NUMBER_DEFAULTS: dict[str, int] = {
     "buffer_after_minutes": 0,
     # How long a client's booking request holds its slot while waiting for an admin.
     "request_hold_hours": 24,
+    # Reminders before a confirmed booking (hours before it starts; 0 = off).
+    "reminder_first_hours": 24,
+    "reminder_second_hours": 2,
 }
 
 # Placeholders: {client} {date} {time} {coach} {reference}
@@ -20,11 +23,11 @@ TEXT_DEFAULTS: dict[str, str] = {
     # Shown to clients on their booking status page (WhatsApp/phone).
     "academy_contact_phone": "",
     "whatsapp_confirm_template": (
-        "Hello {client}, your chess demo class with {coach} on {date} at {time} is confirmed. "
+        "Hello {client}, your booking with {coach} on {date} at {time} is confirmed. "
         "Booking reference: {reference}. See you there!"
     ),
     "whatsapp_decline_template": (
-        "Hello {client}, sorry, we can't confirm your demo class on {date} at {time}. "
+        "Hello {client}, sorry, we can't confirm your booking on {date} at {time}. "
         "Would another time suit you? Booking reference: {reference}."
     ),
 }

@@ -141,6 +141,10 @@ class Appointment(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampM
     )
     # Set when an admin booked a coach who doesn't match: who, why, and what didn't match.
     match_override: Mapped[dict | None] = mapped_column(JSONB)
+    # Reminder marks already sent for the current time, e.g. [24, 2] (hours before).
+    reminders_sent: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
     student: Mapped[Student | None] = relationship()
     instructor: Mapped["Instructor"] = relationship()
     __table_args__ = (

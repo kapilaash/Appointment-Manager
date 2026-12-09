@@ -94,6 +94,9 @@ export type AcademySettings = {
   buffer_before_minutes: number;
   buffer_after_minutes: number;
   request_hold_hours: number;
+  /** Reminders before a booking, in hours (0 = off). */
+  reminder_first_hours: number;
+  reminder_second_hours: number;
   /** Shown to clients on their status page; international format. */
   academy_contact_phone: string;
   /** Placeholders: {client} {date} {time} {coach} {reference} */

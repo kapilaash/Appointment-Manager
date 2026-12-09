@@ -33,7 +33,7 @@ from app.observability.error_tracking import (
 from app.organizations.access import active_admins, member_active
 from app.organizations.models import Organization
 from app.organizations.terms import Terms, capitalised, lower, with_article
-from app.scheduling import bookings
+from app.scheduling import bookings, reminders
 from app.scheduling import change_requests as cr
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment, ChangeRequest, NotificationEvent, OutboxEvent
@@ -429,6 +429,8 @@ async def _deliver_booking_event(
     )
     if appointment is None:
         raise ValueError("Booking no longer exists")
+    if event_type == texts.REMINDER and appointment.status != "confirmed":
+        return  # Cancelled (or moved) since the reminder was queued.
     student = appointment.student
     instructor = await db.get(Instructor, appointment.instructor_id)
     coach_user = await db.get(User, instructor.user_id) if instructor else None
@@ -512,7 +514,7 @@ async def _deliver_booking_event(
             event_type=event_type,
             **subject_ids,
         )
-    if event_type in (texts.DECLINED, texts.EXPIRED):
+    if event_type in (texts.DECLINED, texts.EXPIRED, texts.REMINDER):
         return
     if event_type == texts.REQUESTED:
         staff_addresses = [admin.email for admin in await _active_admins(db)]
@@ -891,12 +893,28 @@ async def expire_booking_requests(ctx: dict[str, Any]) -> int:
     return expired
 
 
+async def send_booking_reminders(ctx: dict[str, Any]) -> int:
+    """Queue reminders before confirmed bookings; the outbox delivers them."""
+    try:
+        async with _trusted_session() as db:
+            queued = await reminders.queue_due_reminders(db)
+    except Exception as exc:
+        record_worker_failure("send_booking_reminders")
+        capture_exception(exc)
+        raise
+    record_worker_success("send_booking_reminders")
+    if queued:
+        logger.info("booking_reminders_queued", count=queued)
+    return queued
+
+
 class WorkerSettings:
     functions: ClassVar[list] = [
         process_outbox,
         process_search_outbox,
         purge_expired_records,
         expire_booking_requests,
+        send_booking_reminders,
     ]
     on_startup = worker_startup
     on_shutdown = worker_shutdown
@@ -906,6 +924,7 @@ class WorkerSettings:
         cron(
             expire_booking_requests, minute=set(range(0, 60, 5)), second={30}, run_at_startup=True
         ),
+        cron(send_booking_reminders, minute=set(range(2, 60, 5)), second={10}),
         # Quiet hour for most users; a missed run simply catches up the next day.
         cron(purge_expired_records, hour={3}, minute={17}, second={0}),
     ]

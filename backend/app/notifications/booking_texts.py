@@ -17,7 +17,17 @@ EXPIRED = "booking.expired"
 CREATED = "booking.created"
 RESCHEDULED = "booking.rescheduled"
 CANCELLED = "booking.cancelled"
-BOOKING_EVENTS = (REQUESTED, CONFIRMED, DECLINED, EXPIRED, CREATED, RESCHEDULED, CANCELLED)
+REMINDER = "booking.reminder"
+BOOKING_EVENTS = (
+    REQUESTED,
+    CONFIRMED,
+    DECLINED,
+    EXPIRED,
+    CREATED,
+    RESCHEDULED,
+    CANCELLED,
+    REMINDER,
+)
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,10 @@ def staff_alert(event_type: str, facts: BookingFacts) -> Alert | None:
         return Alert(
             BOOKING_UPDATES, f"{session} cancelled", f"{who} · was {facts.coach_time}", calendar
         )
+    if event_type == REMINDER:
+        return Alert(
+            BOOKING_UPDATES, f"Coming up: {lower(session)}", f"{who} · {facts.coach_time}", calendar
+        )
     return None
 
 
@@ -90,6 +104,7 @@ def client_push(event_type: str, facts: BookingFacts) -> PushMessage | None:
         ),
         RESCHEDULED: (f"Your {session} has moved", f"Now {facts.client_time}"),
         CANCELLED: (f"Your {session} was cancelled", facts.reason or facts.client_time),
+        REMINDER: (f"Reminder: your {session}", f"{facts.client_time} with {facts.coach_name}"),
     }
     if event_type not in texts:
         return None
@@ -124,6 +139,17 @@ def client_email(
                 f"Hello {facts.client_name},\n\n"
                 "Sorry, we couldn't confirm the time you asked for.\n"
                 f"{reason}\nYou're welcome to choose another time.\n{footer}"
+            ),
+        )
+    if event_type == REMINDER:
+        return (
+            f"Reminder: your {session} with {organization}",
+            (
+                f"Hello {facts.client_name},\n\n"
+                f"This is a reminder of your {session} with {facts.coach_name} on "
+                f"{facts.client_time}.\n"
+                "If you can't make it, please let us know as soon as possible.\n"
+                f"{footer}"
             ),
         )
     if event_type == EXPIRED:

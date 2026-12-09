@@ -73,8 +73,10 @@ Work through these one at a time, each in tested commits merged to local `main`:
    admins download all organisation data as a ZIP (audited); erasure also clears booking answers.
 5. ✅ **Public homepage** (done 2026-12-09) at `/` for signed-out visitors; sign-in moved to
    `/login` (sign-out returns there).
-6. **Getting-started checklist** for new organisations.
-7. **Reminders before a class** (push; email when on).
+6. ✅ **Getting-started checklist** (done 2026-12-09) on the admin dashboard.
+7. ✅ **Reminders before a booking** (done 2026-12-09): Settings → first/second reminder (default
+   24 h and 2 h; 0 = off); bell + push to the staff member, push + email to the client; skipped
+   for bookings made inside the window; reset when rescheduled (`app/scheduling/reminders.py`).
 8. **Clients cancel or reschedule from their status link** within a notice period.
 9. **Attendance / no-shows** after a class, per-staff numbers in Insights.
 10. **Organisation branding** on the booking page (logo, colour).
