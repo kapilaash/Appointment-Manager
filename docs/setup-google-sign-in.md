@@ -33,3 +33,23 @@ email + password with an emailed code.
 How it's protected: authorization code flow with PKCE, random `state` and `nonce` checked on
 return, and only Google-verified email addresses are accepted. People with two-step sign-in
 still use their password and code.
+
+## Google Calendar sync (optional, same Google project)
+
+Staff can connect their own Google Calendar from **My profile → Google Calendar**: their
+bookings appear there (requests as "tentative"), and times they're busy in Google can't be
+booked. It uses the same client ID and secret as sign-in.
+
+1. **APIs & Services → Library → Google Calendar API → Enable**.
+2. **OAuth consent screen → Scopes**: add `.../auth/calendar.events` and
+   `.../auth/calendar.freebusy`. These are *sensitive* scopes: while the app is in "Testing",
+   only listed test users can connect; to let everyone connect, submit the app for Google's
+   verification (a short review with a privacy policy link: use `https://YOUR-DOMAIN/privacy`).
+3. **Credentials → your OAuth client → Authorised redirect URIs**, add:
+   - local: `http://localhost:5173/api/v1/calendar/google/callback`
+   - live: `https://YOUR-DOMAIN/api/v1/calendar/google/callback`
+4. Restart the backend and worker.
+
+How it's protected: the calendar access is stored encrypted, only events and free/busy times
+are requested (not the whole calendar), people can disconnect at any time (access is revoked
+with Google), and if Google is unreachable bookings simply carry on without it.

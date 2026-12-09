@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { NotificationSettings } from '../notifications/NotificationSettings';
 import { SkillsEditor } from '../fields/SkillsEditor';
+import { GoogleCalendarCard } from '../calendar/GoogleCalendarCard';
 import { SecuritySettings } from './SecuritySettings';
 import { useWords } from '../organization/useWords';
 
@@ -145,6 +146,7 @@ export function ProfilePage() {
           <SkillsEditor coachId={profile.data.instructor_id} self />
         </Card>
       )}
+      {profile.data?.instructor_id && <GoogleCalendarCard />}
       <NotificationSettings isAdmin={profile.data?.role === 'admin'} />
       <SecuritySettings />
     </div>

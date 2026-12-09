@@ -18,6 +18,7 @@ from sqlalchemy.orm import selectinload
 from app.auth.dependencies import get_current_user, require_admin
 from app.auth.session_store import get_redis_client
 from app.availability.engine import Interval, actual_windows, generate_slots, merge, subtract
+from app.calendar_sync import sync as calendar_sync
 from app.core.config import settings
 from app.custom_fields import service as custom_fields
 from app.db.session import get_db_session
@@ -324,6 +325,11 @@ async def _slots(
         ).all()
     )
     busy = [Interval(row.occupied_from, row.occupied_until) for row in busy_rows]
+    # Times the staff member is busy in their own Google Calendar (if they connected it).
+    busy += [
+        Interval(start, end)
+        for start, end in await calendar_sync.google_busy(db, coach.user_id, from_utc, until_utc)
+    ]
     try:
         slots = generate_slots(
             first,

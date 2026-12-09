@@ -13,6 +13,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.auth.notices import ACCOUNT_EVENT_PREFIX, account_notice_email
+from app.calendar_sync import sync as calendar_sync
 from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.db.session import AsyncSessionLocal
@@ -469,6 +470,17 @@ async def _deliver_booking_event(
         terms=terms,
     )
     subject_ids = {"appointment_id": appointment.id}
+
+    # Mirror the booking in the staff member's Google Calendar, if they connected one.
+    await calendar_sync.sync_booking(
+        db,
+        staff_user_id=instructor.user_id if instructor else None,
+        appointment=appointment,
+        event_type=event_type,
+        session_word=terms.session,
+        client_name=facts.client_name,
+        organization_name=facts.organization,
+    )
 
     # 1. Staff: requests and expiries go to every admin; everything else to the coach.
     alert = texts.staff_alert(event_type, facts)

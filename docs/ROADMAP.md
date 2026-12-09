@@ -86,11 +86,22 @@ Work through these one at a time, each in tested commits merged to local `main`:
     (logo resized in the browser to 256 px, PNG/JPEG/WebP only, checked by content; brand colour
     with automatic readable text colour). Used on the public booking and status pages (light
     themes; dark theme keeps its own colours).
-11. **Google Calendar sync** for staff.
+11. ✅ **Google Calendar sync** (done 2026-12-09): My profile → Google Calendar. Bookings are
+    mirrored (requests tentative, removed when cancelled/declined), Google busy times block
+    bookable slots (cached 5 min), encrypted refresh token, best effort (`app/calendar_sync/`).
+    Needs Calendar API + scopes + redirect URI in Google Cloud: see `docs/setup-google-sign-in.md`.
 
 Decided against: Tamil/Hindi interface (owner: not needed for these users).
 
 ## Reminders for the owner
+
+- **Screenshot checks need a full re-run** (`npm run test:visual:update`, then review the
+  images): the run was stopped for low memory after the "own words" change, and later steps
+  changed several screens (homepage, booking consent, checklist, team numbers, branding,
+  calendar card). Run it before pushing to GitHub.
+- **Google Calendar sync** needs the Calendar API, two extra scopes and a redirect URI in your
+  Google Cloud project, and Google's verification before everyone can use it (see
+  `docs/setup-google-sign-in.md`).
 
 - **Legal pages need your details and a lawyer's review before launch.** `/terms` and `/privacy`
   were written for India's DPDP Act 2023 and how this app actually handles data, but they are a

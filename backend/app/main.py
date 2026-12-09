@@ -19,6 +19,7 @@ from app.auth.account_routes import router as account_router
 from app.auth.routes import router as auth_router
 from app.auth.session_store import close_redis_client, get_redis_client
 from app.billing.routes import router as billing_router
+from app.calendar_sync.routes import router as calendar_router
 from app.core.logging import setup_logging
 from app.custom_fields.routes import router as custom_fields_router
 from app.db.session import engine
@@ -115,6 +116,7 @@ app.include_router(organization_router)
 app.include_router(platform_router)
 app.include_router(insights_router)
 app.include_router(custom_fields_router)
+app.include_router(calendar_router)
 app.include_router(billing_router)
 app.add_middleware(RequestMetricsMiddleware)
 app.mount("/metrics", make_asgi_app())
