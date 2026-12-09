@@ -28,6 +28,8 @@ BOOKING_DECLINED = "booking.declined"
 BOOKING_EXPIRED = "booking.expired"
 BOOKING_CANCELLED = "booking.cancelled"
 BOOKING_RESCHEDULED = "booking.rescheduled"
+BOOKING_ATTENDED = "booking.attended"  # marked by staff after it ended
+BOOKING_NO_SHOW = "booking.no_show"
 BOOKING_METRICS = frozenset(
     {
         BOOKING_CREATED,
@@ -37,6 +39,8 @@ BOOKING_METRICS = frozenset(
         BOOKING_EXPIRED,
         BOOKING_CANCELLED,
         BOOKING_RESCHEDULED,
+        BOOKING_ATTENDED,
+        BOOKING_NO_SHOW,
     }
 )
 EMAIL_SENT = "email.sent"
@@ -60,8 +64,8 @@ async def record_activity(
     day: date | None = None,
 ) -> None:
     """Add to today's count, in the caller's transaction (commits with it)."""
-    if amount <= 0:
-        return
+    if amount == 0:
+        return  # (Negative amounts correct an earlier count, e.g. attendance re-marked.)
     statement = insert(ActivityCount).values(
         day=day or platform_today(),
         organization_id=organization_id,

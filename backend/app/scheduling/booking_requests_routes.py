@@ -47,6 +47,7 @@ def next_steps(status: str, organization: str, session: str) -> str:
         f"a new time or contact {organization}.",
         "cancelled": f"This {session} was cancelled.",
         "completed": f"This {session} has taken place. Thank you!",
+        "no_show": f"This {session} was marked as missed. You're welcome to book again.",
     }.get(status, "")
 
 

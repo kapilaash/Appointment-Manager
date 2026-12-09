@@ -98,7 +98,16 @@ class Student(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin
 # Statuses that occupy a coach's time. A client's booking request holds its slot until an
 # admin confirms or declines it, or the hold expires.
 BLOCKING_STATUSES = ("confirmed", "requested")
-APPOINTMENT_STATUSES = ("requested", "confirmed", "declined", "expired", "cancelled", "completed")
+APPOINTMENT_STATUSES = (
+    "requested",
+    "confirmed",
+    "declined",
+    "expired",
+    "cancelled",
+    "completed",
+    # The client didn't come (marked by staff after the booking ended).
+    "no_show",
+)
 
 # No 0/O/1/I, so a reference reads clearly over the phone. 32^6 ≈ 10^9 combinations.
 REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -154,7 +163,8 @@ class Appointment(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampM
             name=conv("ck_appointment_occupied_bounds"),
         ),
         CheckConstraint(
-            "status in ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'completed')",
+            "status in ('requested', 'confirmed', 'declined', 'expired', 'cancelled', 'completed', "
+            "'no_show')",
             name=conv("ck_appointment_status"),
         ),
         CheckConstraint(

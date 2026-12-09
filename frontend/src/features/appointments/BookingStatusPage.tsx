@@ -27,6 +27,7 @@ const STATUS_VIEW: Record<AppointmentStatus, { label: string; tone: string; icon
   requested: { label: 'Waiting for confirmation', tone: 'bg-warning-100 text-warning-900', icon: Hourglass },
   confirmed: { label: 'Confirmed', tone: 'bg-success-100 text-success-800', icon: CheckCircle2 },
   completed: { label: 'Completed', tone: 'bg-success-100 text-success-800', icon: CheckCircle2 },
+  no_show: { label: 'Missed', tone: 'bg-neutral-100 text-neutral-700', icon: XCircle },
   declined: { label: 'Not confirmed', tone: 'bg-neutral-100 text-neutral-700', icon: XCircle },
   expired: { label: 'Expired', tone: 'bg-neutral-100 text-neutral-700', icon: XCircle },
   cancelled: { label: 'Cancelled', tone: 'bg-neutral-100 text-neutral-700', icon: XCircle },

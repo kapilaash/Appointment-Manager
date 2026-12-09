@@ -27,6 +27,12 @@ class FakeSession:
     async def get(self, _model: object, _appointment_id: object) -> SimpleNamespace:
         return self.appointment
 
+    async def scalar(self, _query: object) -> SimpleNamespace:
+        return self.appointment
+
+    async def execute(self, _statement: object) -> None:
+        """Activity counting (statistics) writes through here."""
+
     def add(self, value: object) -> None:
         self.added.append(value)
 
@@ -75,6 +81,7 @@ async def test_completion_marks_only_ended_confirmed_appointments() -> None:
         id=appointment_id,
         status="confirmed",
         ends_at=datetime.now(UTC) - timedelta(minutes=1),
+        organization_id=None,
     )
     db = FakeSession(appointment)
 
@@ -93,6 +100,7 @@ async def test_completion_rejects_an_appointment_that_has_not_ended() -> None:
         id=appointment_id,
         status="confirmed",
         ends_at=datetime.now(UTC) + timedelta(minutes=1),
+        organization_id=None,
     )
     db = FakeSession(appointment)
 
@@ -111,6 +119,7 @@ async def test_only_admins_and_assigned_coaches_can_mark_a_demo_complete() -> No
         id=appointment_id,
         status="confirmed",
         ends_at=datetime.now(UTC) - timedelta(minutes=1),
+        organization_id=None,
     )
     db = FakeSession(appointment)
 

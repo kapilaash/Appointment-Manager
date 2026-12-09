@@ -1,6 +1,7 @@
 import { InstallAppCard } from '../install/InstallApp';
 import { AlertReadiness } from '../notifications/AlertReadiness';
 import { GettingStarted } from './GettingStarted';
+import { TeamNumbers } from './TeamNumbers';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarCheck2, Clock3, Plus, Users, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -185,6 +186,7 @@ export function DashboardPage({ user }: { user: User }) {
           </div>
         )}
       </Card>
+      {!instructor && <TeamNumbers />}
     </div>
   );
 }

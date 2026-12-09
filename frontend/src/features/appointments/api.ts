@@ -5,7 +5,15 @@ import type { PushSubscriptionBody } from '../../lib/pwa';
 import type { ChangeRequestType, PendingReceipt } from '../requests/api';
 
 /** 'requested' = a client's booking waiting for an admin; the slot is held until it expires. */
-export type AppointmentStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'completed';
+export type AppointmentStatus =
+  | 'requested'
+  | 'confirmed'
+  | 'declined'
+  | 'expired'
+  | 'cancelled'
+  | 'completed'
+  /** The client didn't come. */
+  | 'no_show';
 
 export type Student = {
   id: string;
@@ -290,6 +298,28 @@ export const appointmentApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/appointments/${id}/reschedule`, method: 'POST', body }),
       invalidatesTags: ['Appointment', 'Availability', 'Dashboard', 'ChangeRequests'],
     }),
+    markAttendance: build.mutation<{ status: string }, { id: string; attended: boolean }>({
+      query: ({ id, attended }) => ({ url: `/appointments/${id}/attendance`, method: 'POST', body: { attended } }),
+      invalidatesTags: ['Appointment', 'Dashboard'],
+    }),
+    teamNumbers: build.query<
+      {
+        days: number;
+        people: {
+          id: string;
+          name: string;
+          booked: number;
+          attended: number;
+          no_show: number;
+          cancelled: number;
+          unmarked: number;
+        }[];
+      },
+      number
+    >({
+      query: (days) => ({ url: '/team-numbers', params: { days } }),
+      providesTags: ['Appointment', 'Dashboard'],
+    }),
     completeAppointment: build.mutation<{ status: string }, string>({
       query: (id) => ({ url: `/appointments/${id}/complete`, method: 'POST' }),
       invalidatesTags: ['Appointment', 'Dashboard'],
@@ -345,6 +375,8 @@ export const {
   useBookingStatusQuery,
   useFollowBookingOnDeviceMutation,
   useEraseMyDetailsMutation,
+  useMarkAttendanceMutation,
+  useTeamNumbersQuery,
   useClientCancelBookingMutation,
   useClientRescheduleSlotsQuery,
   useClientRescheduleBookingMutation,

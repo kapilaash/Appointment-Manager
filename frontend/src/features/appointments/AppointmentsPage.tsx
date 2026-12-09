@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatInTimeZone } from 'date-fns-tz';
-import { BadgeCheck, CalendarClock, CheckCircle2, ExternalLink, Hourglass, Search, X } from 'lucide-react';
+import { BadgeCheck, CalendarClock, CheckCircle2, ExternalLink, Hourglass, Search, UserX, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -15,7 +15,7 @@ import {
   useSearchAppointmentsQuery,
   useAppointmentNotificationsQuery,
   useCancelAppointmentMutation,
-  useCompleteAppointmentMutation,
+  useMarkAttendanceMutation,
   type Appointment,
 } from './api';
 import { BookingAnswers } from '../fields/BookingAnswers';
@@ -38,6 +38,9 @@ export function AppointmentsPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
   const [completeTarget, setCompleteTarget] = useState<Appointment | null>(null);
+  // true: the client came; false: they didn't.
+  const [attended, setAttended] = useState(true);
+  const [markAttendance, attendanceResult] = useMarkAttendanceMutation();
   const [completeError, setCompleteError] = useState('');
   const { notify } = useToast();
   const now = useNow(30_000);
@@ -62,7 +65,6 @@ export function AppointmentsPage() {
     skipPollingIfUnfocused: true,
   });
   const [cancel, cancelResult] = useCancelAppointmentMutation();
-  const [complete, completeResult] = useCompleteAppointmentMutation();
   const isSearchPending = normalizedSearch.length >= 2 && normalizedSearch !== debouncedSearch;
   const rows = normalizedSearch
     ? normalizedSearch.length >= 2
@@ -96,8 +98,8 @@ export function AppointmentsPage() {
     if (!completeTarget) return;
     setCompleteError('');
     try {
-      await complete(completeTarget.id).unwrap();
-      notify(`${w.Session} marked as completed.`);
+      await markAttendance({ id: completeTarget.id, attended }).unwrap();
+      notify(attended ? `${w.Session} marked as attended.` : `Marked: the ${w.client} didn’t come.`);
       setCompleteTarget(null);
     } catch {
       setCompleteError(
@@ -152,7 +154,8 @@ export function AppointmentsPage() {
             <option value="">All statuses</option>
             <option value="confirmed">Confirmed</option>
             <option value="cancelled">Cancelled</option>
-            <option value="completed">Completed</option>
+            <option value="completed">Attended</option>
+            <option value="no_show">Didn’t come</option>
           </select>
         </div>
         {normalizedSearch.length >= 2 && !isSearchPending && searchResults.currentData && (
@@ -235,7 +238,13 @@ export function AppointmentsPage() {
                   {item.status === 'completed' && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-700">
                       <BadgeCheck size={13} />
-                      Completed
+                      Attended
+                    </span>
+                  )}
+                  {item.status === 'no_show' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-warning-50 px-2.5 py-1 text-xs font-medium text-warning-900">
+                      <UserX size={13} />
+                      Didn’t come
                     </span>
                   )}
                   {item.status === 'cancelled' && (
@@ -254,14 +263,30 @@ export function AppointmentsPage() {
                     <Button
                       variant="secondary"
                       className="px-3 py-2 text-xs"
-                      disabled={completeResult.isLoading}
+                      disabled={attendanceResult.isLoading}
                       onClick={() => {
+                        setAttended(true);
                         setCompleteTarget(item);
                         setCompleteError('');
                       }}
                     >
                       <BadgeCheck size={15} />
-                      Mark completed
+                      Attended
+                    </Button>
+                  )}
+                  {canCompleteBookings && item.status === 'confirmed' && new Date(item.ends_at).getTime() <= now && (
+                    <Button
+                      variant="ghost"
+                      className="px-3 py-2 text-xs"
+                      disabled={attendanceResult.isLoading}
+                      onClick={() => {
+                        setAttended(false);
+                        setCompleteTarget(item);
+                        setCompleteError('');
+                      }}
+                    >
+                      <UserX size={15} />
+                      Didn’t come
                     </Button>
                   )}
                   {item.pending_request && (
@@ -369,14 +394,16 @@ export function AppointmentsPage() {
       </Dialog>
       <Dialog
         open={Boolean(completeTarget)}
-        title={`Mark this ${w.session} as completed?`}
+        title={attended ? `Mark this ${w.session} as attended?` : `Mark that the ${w.client} didn’t come?`}
         description={
           completeTarget
-            ? `Confirm that the ${w.session} for ${completeTarget.student?.name ?? `Deleted ${w.client}`} with ${completeTarget.instructor_name} took place. This changes its status to completed.`
+            ? attended
+              ? `Confirm that the ${w.session} for ${completeTarget.student?.name ?? `Deleted ${w.client}`} with ${completeTarget.instructor_name} took place.`
+              : `${completeTarget.student?.name ?? `The ${w.client}`} didn’t come to the ${w.session} with ${completeTarget.instructor_name}. It’s counted as a no-show; you can change it later.`
             : undefined
         }
-        confirmLabel="Mark completed"
-        busy={completeResult.isLoading}
+        confirmLabel={attended ? 'Mark attended' : 'Mark no-show'}
+        busy={attendanceResult.isLoading}
         onClose={() => setCompleteTarget(null)}
         onConfirm={() => void confirmComplete()}
       >

@@ -21,6 +21,7 @@ from app.availability.engine import Interval, actual_windows, generate_slots, me
 from app.core.config import settings
 from app.custom_fields import service as custom_fields
 from app.db.session import get_db_session
+from app.insights import activity
 from app.notifications import booking_texts as booking_events
 from app.notifications.push import push_enabled
 from app.organizations.access import coach_active, coach_is_active_here
@@ -1532,30 +1533,115 @@ async def cancel_appointment(
     return {"status": "cancelled"}
 
 
+class AttendanceIn(BaseModel):
+    attended: bool
+
+
+async def _mark_attendance(
+    db: AsyncSession, user: User, appointment_id: UUID, attended: bool
+) -> dict[str, str]:
+    if user.role not in {UserRole.ADMIN, UserRole.INSTRUCTOR}:
+        raise HTTPException(403, "Only administrators and the assigned staff member can mark this")
+    appointment = await db.scalar(
+        select(Appointment).where(Appointment.id == appointment_id).with_for_update()
+    )
+    if appointment is None:
+        raise HTTPException(404, "Appointment not found")
+    if user.role == UserRole.INSTRUCTOR:
+        await _instructor(db, user, appointment.instructor_id)
+    wanted = "completed" if attended else "no_show"
+    if appointment.status == wanted:
+        return {"status": wanted}
+    if appointment.status not in ("confirmed", "completed", "no_show"):
+        raise HTTPException(409, "Only confirmed bookings can be marked")
+    if appointment.ends_at > datetime.now(UTC):
+        raise HTTPException(409, "Attendance can be marked after the booking has ended")
+    previous = appointment.status
+    appointment.status = wanted
+    organization_id = appointment.organization_id
+    # Correcting a mark moves it from one count to the other.
+    if previous in ("completed", "no_show"):
+        await activity.record_activity(
+            db,
+            activity.BOOKING_ATTENDED if previous == "completed" else activity.BOOKING_NO_SHOW,
+            organization_id,
+            -1,
+        )
+    await activity.record_activity(
+        db,
+        activity.BOOKING_ATTENDED if attended else activity.BOOKING_NO_SHOW,
+        organization_id,
+    )
+    _queue_appointment_search_sync(db, appointment.id)
+    await db.commit()
+    return {"status": wanted}
+
+
 @router.post("/appointments/{appointment_id}/complete")
 async def complete_appointment(
     appointment_id: UUID,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, str]:
-    if user.role not in {UserRole.ADMIN, UserRole.INSTRUCTOR}:
-        raise HTTPException(403, "Only administrators and assigned coaches can mark demos complete")
-    appointment = await db.get(Appointment, appointment_id)
-    if appointment is None:
-        raise HTTPException(404, "Appointment not found")
-    if user.role == UserRole.INSTRUCTOR:
-        await _instructor(db, user, appointment.instructor_id)
-    if appointment.status == "completed":
-        return {"status": "completed"}
-    if appointment.status != "confirmed":
-        raise HTTPException(409, "Only confirmed appointments can be marked completed")
-    if appointment.ends_at > datetime.now(UTC):
-        raise HTTPException(409, "A demo can be marked completed after its scheduled end time")
+    """Mark that the booking took place (kept for older screens; see /attendance)."""
+    return await _mark_attendance(db, user, appointment_id, True)
 
-    appointment.status = "completed"
-    _queue_appointment_search_sync(db, appointment.id)
-    await db.commit()
-    return {"status": "completed"}
+
+@router.post("/appointments/{appointment_id}/attendance")
+async def mark_attendance(
+    appointment_id: UUID,
+    data: AttendanceIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """After a booking ends: the client came (completed) or didn't (no-show)."""
+    return await _mark_attendance(db, user, appointment_id, data.attended)
+
+
+@router.get("/team-numbers")
+async def team_numbers(
+    days: int = Query(default=30, ge=7, le=366),
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict[str, Any]:
+    """Per staff member over the last N days: booked, attended, no-shows, cancelled."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    rows = (
+        await db.execute(
+            select(Instructor.id, Instructor.display_name, Appointment.status, func.count())
+            .join(Appointment, Appointment.instructor_id == Instructor.id)
+            .where(Appointment.starts_at >= since, Appointment.starts_at <= datetime.now(UTC))
+            .group_by(Instructor.id, Instructor.display_name, Appointment.status)
+        )
+    ).all()
+    people: dict[str, dict[str, Any]] = {}
+    for coach_id, name, status, total in rows:
+        person = people.setdefault(
+            str(coach_id),
+            {
+                "id": str(coach_id),
+                "name": name,
+                "booked": 0,
+                "attended": 0,
+                "no_show": 0,
+                "cancelled": 0,
+                "unmarked": 0,
+            },
+        )
+        if status in ("confirmed", "completed", "no_show"):
+            person["booked"] += total
+        if status == "completed":
+            person["attended"] += total
+        elif status == "no_show":
+            person["no_show"] += total
+        elif status == "cancelled":
+            person["cancelled"] += total
+        elif status == "confirmed":
+            person["unmarked"] += total
+    return {
+        "days": days,
+        "people": sorted(people.values(), key=lambda person: -person["booked"]),
+    }
 
 
 @router.post("/appointments/{appointment_id}/reschedule", response_model=None)
