@@ -13,6 +13,7 @@ import {
   type MatchRule,
 } from './api';
 import { FIELD_TYPE_LABELS, MATCH_RULE_EXAMPLES, MATCH_RULE_LABELS, rulesFor } from './fieldValues';
+import { useWords } from '../organization/useWords';
 
 const input =
   'mt-1.5 block w-full rounded-lg border border-neutral-300 bg-surface px-3 py-2 text-sm text-neutral-900 disabled:bg-neutral-50 disabled:text-neutral-500';
@@ -83,6 +84,7 @@ function Check({
 
 /** Add a field, or edit one (its type and matching rule are fixed once created). */
 export function FieldEditor({ field, onClose }: { field: CustomField | null; onClose: () => void }) {
+  const w = useWords();
   const editing = Boolean(field);
   const [draft, setDraft] = useState<FieldDraft>(field ? draftFrom(field) : EMPTY);
   const [create, createResult] = useCreateFieldMutation();
@@ -129,7 +131,7 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
     <Dialog
       open
       title={editing ? `Edit “${field?.label}”` : 'Add a field'}
-      description="Ask clients a question when they book, record a skill for each coach, or both. Matching fields decide which coaches a client can book."
+      description={`Ask ${w.clients} a question when they book, record a skill for each ${w.staff}, or both. Matching fields decide which ${w.staffs} ${w.aClient} can book.`}
       confirmLabel="Save field"
       busy={createResult.isLoading || updateResult.isLoading}
       confirmDisabled={!draft.label.trim() || (choices && liveOptions.length === 0)}
@@ -282,7 +284,7 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
         <fieldset className="space-y-2.5 rounded-xl border border-neutral-200 p-4">
           <legend className="px-1 text-sm font-medium text-neutral-700">Who answers</legend>
           <Check
-            label="Clients, when they book"
+            label={`${w.Clients}, when they book`}
             checked={askClients}
             disabled={matching}
             onChange={(value) => set({ ask_clients: value })}
@@ -290,14 +292,14 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
           {askClients && (
             <div className="pl-7">
               <Check
-                label="Clients must answer"
+                label={`${w.Clients} must answer`}
                 checked={draft.client_required}
                 onChange={(value) => set({ client_required: value })}
               />
             </div>
           )}
           <Check
-            label="Coaches (their skills)"
+            label={`${w.Staffs} (their skills)`}
             checked={askCoaches}
             disabled={matching}
             onChange={(value) => set({ ask_coaches: value })}
@@ -305,20 +307,20 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
           {askCoaches && (
             <div className="space-y-2.5 pl-7">
               <Check
-                label="Coaches can fill this in themselves"
-                hint="Off: only admins set it, e.g. the rating range a coach may teach."
+                label={`${w.Staffs} can fill this in themselves`}
+                hint={`Off: only admins set it, e.g. the range ${w.aStaff} may take.`}
                 checked={draft.coach_editable}
                 onChange={(value) => set({ coach_editable: value, ask_on_signup: value && draft.ask_on_signup })}
               />
               {draft.coach_editable && (
                 <Check
-                  label="Ask new coaches when they join"
+                  label={`Ask new ${w.staffs} when they join`}
                   checked={draft.ask_on_signup}
                   onChange={(value) => set({ ask_on_signup: value })}
                 />
               )}
               <Check
-                label="Coaches must have this filled in"
+                label={`${w.Staffs} must have this filled in`}
                 checked={draft.coach_required}
                 onChange={(value) => set({ coach_required: value })}
               />

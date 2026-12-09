@@ -16,7 +16,8 @@ from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
 from app.organizations.access import coach_active
 from app.organizations.models import Organization
-from app.scheduling import bookings
+from app.organizations.terms import Terms, lower
+from app.scheduling import bookings, erasure
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment
 from app.scheduling.routes import _appointment_out, _enforce_public_rate_limit
@@ -24,17 +25,20 @@ from app.users.models import Instructor, User
 
 router = APIRouter(prefix="/api/v1", tags=["Booking requests"])
 
+
 # What a client is told next, per status, on their status page.
-NEXT_STEPS = {
-    "requested": "Your request has been sent. The academy will contact you by WhatsApp or "
-    "phone to confirm it.",
-    "confirmed": "Your demo class is confirmed. See you there!",
-    "declined": "The academy couldn't confirm this time. You're welcome to book another one.",
-    "expired": "This request wasn't confirmed in time, so the slot was released. Please book a "
-    "new time or contact the academy.",
-    "cancelled": "This demo class was cancelled.",
-    "completed": "This demo class has taken place. Thank you!",
-}
+def next_steps(status: str, organization: str, session: str) -> str:
+    return {
+        "requested": f"Your request has been sent. {organization} will contact you by WhatsApp "
+        "or phone to confirm it.",
+        "confirmed": f"Your {session} is confirmed. See you there!",
+        "declined": f"{organization} couldn't confirm this time. You're welcome to book another "
+        "one.",
+        "expired": "This request wasn't confirmed in time, so the slot was released. Please book "
+        f"a new time or contact {organization}.",
+        "cancelled": f"This {session} was cancelled.",
+        "completed": f"This {session} has taken place. Thank you!",
+    }.get(status, "")
 
 
 class DeclineIn(BaseModel):
@@ -130,8 +134,13 @@ async def public_booking_status(
     return {
         "reference": appointment.reference,
         "organization_name": organization.name if organization else "",
+        "terms": organization.terms if organization else None,
         "status": status,
-        "next_steps": NEXT_STEPS.get(status, ""),
+        "next_steps": next_steps(
+            status,
+            organization.name if organization else "The organisation",
+            lower(Terms.of(organization).session),
+        ),
         "starts_at": appointment.starts_at,
         "ends_at": appointment.ends_at,
         "client_timezone": student.timezone if student else "UTC",
@@ -183,3 +192,22 @@ async def follow_booking_on_this_device(
         )
     )
     await db.commit()
+
+
+@router.post("/public/bookings/erase")
+async def erase_my_details(
+    request: Request,
+    token: str = Header(alias="X-Booking-Token", min_length=20, max_length=200),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """A client deletes their own personal details using their private status link.
+
+    The booking stays as anonymous history; the status link stops working afterwards.
+    Upcoming bookings must be cancelled first, so the organisation isn't left expecting them.
+    """
+    await _enforce_public_rate_limit(request, scope="erase", limit=5, window_seconds=3600)
+    appointment = await _with_student(db, (await _booking_for_token(db, token)).id)
+    if appointment.student is None:
+        return {"status": "already_deleted"}
+    await erasure.erase_client(db, appointment.student)
+    return {"status": "deleted"}

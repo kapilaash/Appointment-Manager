@@ -3,12 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import { BookingPage } from './BookingPage';
 import { usePublicBookingSettingsQuery } from './api';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { wordsFrom } from '../organization/terms';
+import { LegalLinks } from '../legal/TermsCheckbox';
 
 /** An organisation's public booking page: /<web-name>/book (older /book-demo links open the first one). */
 export function PublicBookingPage() {
   const { slug } = useParams();
   const settings = usePublicBookingSettingsQuery(slug);
   const organizationName = settings.data?.organization.name;
+  const w = wordsFrom(settings.data?.organization.terms);
 
   if (settings.isError) {
     return (
@@ -35,14 +38,15 @@ export function PublicBookingPage() {
           </span>
           <div>
             <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">{organizationName ?? ' '}</p>
-            <h1 className="text-lg font-semibold text-heading">Book a demo class</h1>
+            <h1 className="text-lg font-semibold text-heading">Book {w.aSession}</h1>
           </div>
         </header>
         <BookingPage publicMode organizationSlug={slug} />
         <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-neutral-500">
-          Your name and contact details are used only to arrange this demo class and tell you about it. They are kept by{' '}
-          {organizationName ?? 'the organisation'} and never shared or used for marketing. Booking by {PRODUCT_NAME}.
+          Your name and contact details are used only to arrange this {w.session} and tell you about it. They are kept
+          by {organizationName ?? 'the organisation'} and never shared or used for marketing. Booking by {PRODUCT_NAME}.
         </p>
+        <LegalLinks className="mt-3" />
       </div>
     </main>
   );

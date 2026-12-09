@@ -1,5 +1,6 @@
 import { api } from '../../app/store/api';
 import type { MatchOverride, StoredAnswer } from '../fields/api';
+import type { Terms } from '../organization/terms';
 import type { PushSubscriptionBody } from '../../lib/pwa';
 import type { ChangeRequestType, PendingReceipt } from '../requests/api';
 
@@ -57,7 +58,13 @@ export type PublicBookingReceipt = {
   status_token: string | null;
 };
 export type PublicBookingSettings = {
-  organization: { name: string; slug: string; timezone: string; country_code: string | null };
+  organization: {
+    name: string;
+    slug: string;
+    timezone: string;
+    country_code: string | null;
+    terms?: Partial<Terms>;
+  };
   demo_duration_minutes: number;
   request_hold_hours: number;
   academy_contact_phone: string | null;
@@ -67,6 +74,7 @@ export type PublicBookingSettings = {
 export type BookingStatus = {
   reference: string;
   organization_name: string;
+  terms?: Partial<Terms> | null;
   status: AppointmentStatus;
   next_steps: string;
   starts_at: string;
@@ -163,6 +171,13 @@ export const appointmentApi = api.injectEndpoints({
         headers: { 'X-Booking-Token': token },
       }),
     }),
+    eraseMyDetails: build.mutation<{ status: string }, string>({
+      query: (token) => ({
+        url: '/public/bookings/erase',
+        method: 'POST',
+        headers: { 'X-Booking-Token': token },
+      }),
+    }),
     confirmBookingRequest: build.mutation<Appointment, string>({
       query: (id) => ({ url: `/appointments/${id}/confirm`, method: 'POST' }),
       invalidatesTags: ['Appointment', 'Availability', 'Dashboard', 'ChangeRequests'],
@@ -211,6 +226,7 @@ export const appointmentApi = api.injectEndpoints({
         student: ContactFields;
         notes?: string | undefined;
         website: string;
+        privacy_consent: boolean;
         answers?: Record<string, unknown>;
         idempotencyKey: string;
         organization?: string | undefined;
@@ -290,6 +306,7 @@ export const {
   usePublicBookingSettingsQuery,
   useBookingStatusQuery,
   useFollowBookingOnDeviceMutation,
+  useEraseMyDetailsMutation,
   useConfirmBookingRequestMutation,
   useDeclineBookingRequestMutation,
   useCancelAppointmentMutation,

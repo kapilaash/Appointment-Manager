@@ -17,6 +17,7 @@ import {
   type OrganizationDraft,
 } from './organizationDraft';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { TermsCheckbox } from '../legal/TermsCheckbox';
 
 const VIEW: Record<
   Exclude<OrganizationSummary['status'], 'active'>,
@@ -127,17 +128,20 @@ function NoOrganization({ user }: { user: User }) {
   const [slugAvailable, setSlugAvailable] = useState<boolean | undefined>();
   const [create, result] = useCreateOrganizationMutation();
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const problem = organizationProblem(organization, slugAvailable);
+    const problem =
+      organizationProblem(organization, slugAvailable) ||
+      (accepted ? '' : 'Please accept the terms of service and privacy policy.');
     if (problem) {
       setError(problem);
       return;
     }
     setError('');
     try {
-      await create({ organization: toOrganizationInput(organization) }).unwrap();
+      await create({ organization: toOrganizationInput(organization), accept_terms: accepted }).unwrap();
     } catch (failure) {
       setError(apiErrorDetail(failure) ?? 'The organisation couldn’t be registered. Try again.');
     }
@@ -162,6 +166,7 @@ function NoOrganization({ user }: { user: User }) {
   return (
     <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5" noValidate>
       <OrganizationFields value={organization} onChange={setOrganization} onAvailability={setSlugAvailable} />
+      <TermsCheckbox checked={accepted} onChange={setAccepted} />
       {error && (
         <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
           {error}

@@ -145,6 +145,7 @@ def booking_body(world, starts: datetime, **student) -> dict:
         "instructor_id": str(world.coach.id),
         "starts_at": starts.isoformat(),
         "duration_minutes": 60,
+        "privacy_consent": True,
         "student": {
             "name": "Priya Sharma",
             "country_code": "IN",
@@ -348,11 +349,11 @@ async def test_new_request_alerts_admins_by_bell_and_push_once(
                 select(PushSubscription.endpoint).where(PushSubscription.user_id == world.admin.id)
             )
         ).all()
-    assert [n.title for n in bell] == ["New demo request"]
+    assert [n.title for n in bell] == ["New appointment request"]
     assert "Priya" in bell[0].body and "+91" not in bell[0].body  # no phone numbers in alerts
-    assert pushes.count((ENDPOINT + "phone", "New demo request")) == 1
+    assert pushes.count((ENDPOINT + "phone", "New appointment request")) == 1
     assert devices == [ENDPOINT + "phone"]  # the uninstalled device was forgotten
-    assert (world.admin.email, "Chess demo class requested") in emails
+    assert (world.admin.email, "Appointment requested") in emails
 
 
 async def test_with_email_off_nothing_is_emailed_but_staff_are_still_alerted(

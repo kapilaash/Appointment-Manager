@@ -8,7 +8,7 @@ import { mockApi } from './mockApi';
  * update the approved images deliberately with npm run test:visual:update.
  */
 const pages = [
-  { name: 'dashboard', path: '/', ready: 'Upcoming demos' },
+  { name: 'dashboard', path: '/', ready: 'Upcoming demo classes' },
   { name: 'client-bookings', path: '/requests', ready: 'Isla Thompson' },
   { name: 'approvals', path: '/requests?tab=changes', ready: 'Weekly availability change' },
   { name: 'availability', path: '/availability', ready: 'Coach country and time zone' },
@@ -17,9 +17,9 @@ const pages = [
   { name: 'settings', path: '/settings', ready: 'Demo class defaults' },
   { name: 'security', path: '/profile', ready: 'Two-step sign-in' },
   { name: 'organization', path: '/organization', ready: 'Your booking page' },
-  { name: 'fields', path: '/fields', ready: 'What clients see' },
+  { name: 'fields', path: '/fields', ready: 'What students see' },
   { name: 'register', path: '/register', ready: 'Email me a code' },
-  { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for the academy' },
+  { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for confirmation' },
   { name: 'owner-insights', path: '/owner/insights', ready: 'Bookings made per day', asOwner: true },
 ] as const;
 const themes = ['light', 'classic', 'dark'] as const;

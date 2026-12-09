@@ -19,6 +19,7 @@ import {
 import { FieldEditor } from './FieldEditor';
 import { FIELD_TYPE_LABELS, MATCH_RULE_LABELS } from './fieldValues';
 import { QuestionInput } from './QuestionInput';
+import { useWords } from '../organization/useWords';
 
 function Badge({ children, tone = 'neutral' }: { children: string; tone?: 'neutral' | 'accent' }) {
   return (
@@ -36,6 +37,7 @@ function Badge({ children, tone = 'neutral' }: { children: string; tone?: 'neutr
 
 /** Admins define the questions clients answer and the skills coaches record; matching links them. */
 export function FieldsPage() {
+  const w = useWords();
   const [showArchived, setShowArchived] = useState(false);
   const fields = useCustomFieldsQuery({ includeArchived: true });
   const coaches = useInstructorsQuery();
@@ -90,8 +92,8 @@ export function FieldsPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-heading">Fields & matching</h2>
           <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-            Questions clients answer when they book, and skills each coach has. Matching fields make sure only suitable
-            coaches can be booked.
+            Questions {w.clients} answer when they book, and skills each {w.staff} has. Matching fields make sure only
+            suitable {w.staffs} can be booked.
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -174,12 +176,12 @@ export function FieldsPage() {
         </div>
 
         <Card className="h-fit p-5 sm:p-6">
-          <h3 className="font-semibold text-heading">What clients see</h3>
+          <h3 className="font-semibold text-heading">What {w.clients} see</h3>
           <p className="mt-1 text-sm text-neutral-500">A preview of the questions on your booking page.</p>
           <div className="mt-5 space-y-5">
             {active.filter((field) => field.ask_clients).length === 0 ? (
               <p className="rounded-lg bg-neutral-50 p-4 text-sm text-neutral-500">
-                Clients aren’t asked anything extra yet.
+                {w.Clients} aren’t asked anything extra yet.
               </p>
             ) : (
               active
@@ -224,6 +226,7 @@ export function FieldsPage() {
 }
 
 function TemplatePicker({ onClose }: { onClose: () => void }) {
+  const w = useWords();
   const templates = useFieldTemplatesQuery();
   const [apply, result] = useApplyTemplateMutation();
   const [chosen, setChosen] = useState('');
@@ -250,7 +253,7 @@ function TemplatePicker({ onClose }: { onClose: () => void }) {
                     restored && `${restored} field${restored === 1 ? '' : 's'} brought back from the archive`,
                   ]
                     .filter(Boolean)
-                    .join(', ') + '. Now set each coach’s skills on the Team page.'
+                    .join(', ') + `. Now set each ${w.staff}’s skills on the Team page.`
                 : 'You already have every field in this template.',
               added || restored ? 'success' : 'info',
             );
@@ -315,6 +318,7 @@ function FieldCard({
   onArchive: () => void;
   onDelete: () => void;
 }) {
+  const w = useWords();
   const removable = field.in_use === false;
   return (
     <article
@@ -367,15 +371,17 @@ function FieldCard({
           <Badge tone="accent">{`Matching: ${MATCH_RULE_LABELS[field.match_rule].toLowerCase()}`}</Badge>
         )}
         {field.ask_clients && <Badge>{field.client_required ? 'Clients · required' : 'Clients · optional'}</Badge>}
-        {field.ask_coaches && <Badge>{field.coach_editable ? 'Coaches fill in' : 'Admins fill in for coaches'}</Badge>}
+        {field.ask_coaches && (
+          <Badge>{field.coach_editable ? `${w.Staffs} fill in` : `Admins fill in for ${w.staffs}`}</Badge>
+        )}
         {field.ask_on_signup && <Badge>Asked when joining</Badge>}
       </div>
       {field.ask_coaches && activeCoaches > 0 && (
         <p className="mt-2 text-xs text-neutral-500">
-          Filled in for {Math.min(field.coaches_filled ?? 0, activeCoaches)} of {activeCoaches} coaches
+          Filled in for {Math.min(field.coaches_filled ?? 0, activeCoaches)} of {activeCoaches} {w.staffs}
           {field.match_rule !== 'none' &&
             (field.coaches_filled ?? 0) < activeCoaches &&
-            '. Coaches without it match every client until it’s filled in.'}
+            `. ${w.Staffs} without it match every ${w.client} until it’s filled in.`}
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 pt-3 group-has-[.danger-action:hover]:border-danger-200">

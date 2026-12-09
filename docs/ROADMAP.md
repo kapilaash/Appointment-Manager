@@ -55,16 +55,22 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 
 Work through these one at a time, each in tested commits merged to local `main`:
 
-1. **Fields page polish + fix**: applying a template brings back archived fields it contains
+1. ✅ **Fields page polish + fix** (done 2026-12-09): applying a template brings back archived fields it contains
    (it used to skip them silently); clear Edit / Archive buttons with a red highlight on the
    field being archived, undo, real Delete for fields nobody has answered; labelled move buttons.
-2. **Rename to "Meeting Scheduler"**, with the name in one setting (backend `PRODUCT_NAME`,
+2. ✅ **Rename to "Meeting Scheduler"** (done 2026-12-09), with the name in one setting (backend `PRODUCT_NAME`,
    frontend `src/lib/brand.ts`) so a later rename is one line.
-3. **Own words per organisation**: each organisation chooses what it calls its staff (Coach,
-   Teacher, Trainer, Employee, ...) and its clients (Student, Client, Patient, ...); used across
-   screens, booking pages and messages.
-4. **Legal & data rights**: terms and privacy pages, organisation data export, delete a
-   client's personal data on request (DPDP Act).
+3. ✅ **Own words per organisation** (done 2026-12-09): Organisation & plan → Your words. Staff
+   (Coach, Teacher, Doctor...), clients (Student, Client, Patient...) and bookings (Demo class,
+   Appointment, Consultation...). Stored on `organizations.*_term`; backend
+   `app/organizations/terms.py`, frontend `features/organization/terms.ts` (`wordsFrom`, `say`)
+   and `useWords()`. Used in navigation, every admin/staff screen, public booking and status
+   pages, calendar files, emails, push and bell. Platform-owner pages use neutral words.
+4. ✅ **Legal & data rights** (done 2026-12-09): `/terms` and `/privacy` pages (settings
+   `LEGAL_*`, `TERMS_VERSION`); registering an organisation requires accepting them (stored on
+   the organisation); public bookings require privacy consent incl. parent/guardian for under-18s
+   (`students.privacy_consent_at`); clients delete their own details from the status link;
+   admins download all organisation data as a ZIP (audited); erasure also clears booking answers.
 5. **Public homepage** at `/` for signed-out visitors (what it is, Register, Sign in).
 6. **Getting-started checklist** for new organisations.
 7. **Reminders before a class** (push; email when on).
@@ -76,6 +82,11 @@ Work through these one at a time, each in tested commits merged to local `main`:
 Decided against: Tamil/Hindi interface (owner: not needed for these users).
 
 ## Reminders for the owner
+
+- **Legal pages need your details and a lawyer's review before launch.** `/terms` and `/privacy`
+  were written for India's DPDP Act 2023 and how this app actually handles data, but they are a
+  starting point, not legal advice. Set `LEGAL_NAME`, `LEGAL_CONTACT_EMAIL` (privacy questions and
+  grievances) and `LEGAL_ADDRESS` in `.env.oci`; when the terms change, update `TERMS_VERSION`.
 
 - **The name "Meeting Scheduler" is not unique**: an App Store app already uses it and the term
   is generic (hard to trademark or find in search). The owner plans to change the name later;

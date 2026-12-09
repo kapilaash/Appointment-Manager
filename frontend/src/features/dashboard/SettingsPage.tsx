@@ -8,6 +8,7 @@ import { apiErrorDetail } from '../../lib/apiError';
 import { fillTemplate } from '../../lib/whatsapp';
 import { useSaveSettingsMutation, useSettingsQuery, type AcademySettings } from '../appointments/api';
 import { usePushConfigQuery } from '../notifications/api';
+import { useWords } from '../organization/useWords';
 
 type Settings = AcademySettings;
 
@@ -31,7 +32,7 @@ const fields: { key: NumberKey; label: string; min: number; max: number }[] = [
   { key: 'slot_interval_minutes', label: 'Start time interval (minutes)', min: 5, max: 180 },
   { key: 'buffer_before_minutes', label: 'Buffer before class (minutes)', min: 0, max: 120 },
   { key: 'buffer_after_minutes', label: 'Buffer after class (minutes)', min: 0, max: 120 },
-  { key: 'request_hold_hours', label: 'Hold a client request for (hours)', min: 1, max: 168 },
+  { key: 'request_hold_hours', label: 'Hold a booking request for (hours)', min: 1, max: 168 },
 ];
 
 const PREVIEW = {
@@ -55,6 +56,7 @@ export function SettingsPage() {
 }
 
 function AcademySettingsPage() {
+  const w = useWords();
   const query = useSettingsQuery();
   const [save, result] = useSaveSettingsMutation();
   const [values, setValues] = useState<Settings>(defaults);
@@ -94,13 +96,15 @@ function AcademySettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight text-heading">Settings</h2>
-        <p className="mt-1 text-sm text-neutral-500">Choose your appearance and set the academy’s booking defaults.</p>
+        <p className="mt-1 text-sm text-neutral-500">
+          Choose your appearance and set your organisation’s booking defaults.
+        </p>
       </header>
 
       <AppearancePage />
 
       <Card className="p-5 sm:p-6">
-        <h3 className="font-semibold text-neutral-900">Demo class defaults</h3>
+        <h3 className="font-semibold text-neutral-900">{w.Session} defaults</h3>
         <p className="mt-1 text-sm text-neutral-500">
           Changes are saved in the database and apply to new availability searches.
         </p>
@@ -147,13 +151,13 @@ function AcademySettingsPage() {
       </Card>
 
       <Card className="p-5 sm:p-6">
-        <h3 className="font-semibold text-neutral-900">Client requests and WhatsApp</h3>
+        <h3 className="font-semibold text-neutral-900">{w.Client} requests and WhatsApp</h3>
         <p className="mt-1 text-sm text-neutral-500">
-          Clients who book online send a request. Admins contact them, then confirm or decline in Approvals.
+          {w.Clients} who book online send a request. Admins contact them, then confirm or decline in Approvals.
         </p>
         <div className="mt-5 space-y-4">
           <label className="block text-sm font-medium text-neutral-700">
-            Academy contact number (shown to clients)
+            Contact number (shown to {w.clients})
             <input
               type="tel"
               inputMode="tel"
@@ -164,7 +168,7 @@ function AcademySettingsPage() {
               className="mt-2 block w-full rounded-lg border border-neutral-300 px-3 py-2.5"
             />
             <span className="mt-1 block text-xs font-normal text-neutral-500">
-              Include the country code. Clients can tap it to WhatsApp the academy.
+              Include the country code. {w.Clients} can tap it to message you on WhatsApp.
             </span>
           </label>
           {(
@@ -204,7 +208,7 @@ function AcademySettingsPage() {
           <li>
             <span className="font-medium text-neutral-800">Email:</span>{' '}
             {push.data?.email_enabled === false
-              ? 'switched off. Admins contact clients by WhatsApp or phone, and share password links themselves.'
+              ? `switched off. Admins contact ${w.clients} by WhatsApp or phone, and share password links themselves.`
               : 'on. Booking and account emails are sent by the background worker (Mailpit at http://localhost:8025 when running locally).'}
           </li>
         </ul>

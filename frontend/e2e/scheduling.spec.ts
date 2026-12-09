@@ -97,20 +97,20 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await expect(adminPage.getByText(instructorEmail)).toBeVisible();
   await expect.poll(() => mailsTo(adminPage, instructorEmail), { timeout: 30_000 }).toBeGreaterThanOrEqual(1); // invitation
 
-  const registrationUrl = await adminPage.getByLabel('One-time coach registration link').inputValue();
+  const registrationUrl = await adminPage.getByLabel('One-time registration link').inputValue();
   const instructor = await browser.newPage();
   instructor.setDefaultNavigationTimeout(90_000);
   await instructor.goto(registrationUrl);
   await instructor.getByLabel('Full name').fill(instructorName);
   await instructor.getByLabel('Name shown to students').fill(instructorName);
   await instructor.getByLabel('Country where you live').selectOption('US');
-  await instructor.getByLabel('Coach time zone').selectOption('America/New_York');
+  await instructor.getByLabel('Your time zone').selectOption('America/New_York');
   await instructor.getByLabel('Create password').fill(instructorPassword);
   await instructor.getByLabel('Confirm password').fill(instructorPassword);
-  await instructor.getByRole('button', { name: 'Create coach account' }).click();
+  await instructor.getByRole('button', { name: 'Create account' }).click();
   // Joining signs the coach straight into the organisation.
   await expect(instructor.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible({ timeout: 30_000 });
-  await expect(instructor.getByText('Your coaching schedule')).toBeVisible();
+  await expect(instructor.getByText('Your schedule')).toBeVisible();
   await instructor.waitForLoadState('networkidle'); // let the first page finish loading before signing out
   await instructor.getByRole('button', { name: 'Account menu' }).click();
   await instructor.getByRole('menuitem', { name: /Sign out/ }).click();
@@ -188,7 +188,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await adminPage.getByRole('link', { name: 'Book a demo' }).click();
   await expectTheme(adminPage, 'classic', 'rgb(247, 243, 232)', 'rgb(255, 253, 246)');
   await adminPage.getByLabel('Available coaches').selectOption({ label: instructorName });
-  await expect(adminPage.getByLabel('Meeting link for this demo (optional)')).toHaveValue(
+  await expect(adminPage.getByLabel('Meeting link for this demo class (optional)')).toHaveValue(
     'https://meet.example.test/coach-room',
   );
   await adminPage
@@ -227,7 +227,7 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
     )
     .toBe('rgb(40, 101, 66)');
   // Other runs may have filled the same time slot; show only this test's coach.
-  await adminPage.getByLabel('Filter calendar by instructor').selectOption({ label: instructorName });
+  await adminPage.getByLabel('Filter calendar by coach').selectOption({ label: instructorName });
   const calendarEvent = adminPage.locator('.calendar-theme .fc-event').filter({ hasText: studentName }).first();
   await expect(calendarEvent).toBeVisible({ timeout: 30_000 });
   await expect(calendarEvent).toHaveCSS('background-color', 'rgb(40, 101, 66)');
@@ -245,11 +245,11 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await expect(adminPage.getByRole('button', { name: 'Close details' })).toHaveCount(0);
   await meetingWindow.close();
 
-  await adminPage.getByRole('link', { name: 'Appointments' }).click();
+  await adminPage.getByRole('link', { name: 'Demo classes', exact: true }).click();
   await expectTheme(adminPage, 'classic', 'rgb(247, 243, 232)', 'rgb(255, 253, 246)');
   await expect(adminPage.getByText(studentName)).toBeVisible({ timeout: 30_000 });
   const appointmentRow = adminPage.getByRole('article').filter({ hasText: studentName });
-  await expect(appointmentRow.getByRole('link', { name: 'Join demo' })).toHaveAttribute(
+  await expect(appointmentRow.getByRole('link', { name: 'Join demo class' })).toHaveAttribute(
     'href',
     'https://meet.example.test/coach-room',
   );
@@ -260,24 +260,24 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await search.fill('');
 
   await appointmentRow.getByRole('button', { name: 'Reschedule' }).click();
-  await expect(adminPage.getByLabel('New demo date')).toBeVisible();
+  await expect(adminPage.getByLabel('New date')).toBeVisible();
   await adminPage.getByRole('button', { name: 'Cancel rescheduling' }).click();
   await expect(adminPage).toHaveURL(/\/calendar$/);
-  await expect(adminPage.getByText('Reschedule demo')).toHaveCount(0);
+  await expect(adminPage.getByText('Reschedule demo class')).toHaveCount(0);
 
-  await adminPage.getByRole('link', { name: 'Appointments' }).click();
+  await adminPage.getByRole('link', { name: 'Demo classes', exact: true }).click();
   await appointmentRow.getByRole('button', { name: 'Reschedule' }).click();
   const rescheduleDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  await adminPage.getByLabel('New demo date').fill(rescheduleDate);
+  await adminPage.getByLabel('New date').fill(rescheduleDate);
   const newSlot = adminPage.getByRole('button', { name: /^\d{1,2}:\d{2}\s(?:AM|PM)$/i }).first();
   await expect(newSlot).toBeVisible({ timeout: 30_000 });
   await newSlot.click();
   await adminPage.getByLabel('Reason for rescheduling').fill('The family requested another day.');
   await adminPage.getByRole('button', { name: 'Confirm new time' }).click();
-  await expect(adminPage.getByText('Demo rescheduled. The coach and client were sent an update.')).toBeVisible();
+  await expect(adminPage.getByText('Demo class rescheduled. The coach and student were sent an update.')).toBeVisible();
   await expect.poll(() => mailsTo(adminPage, studentEmail), { timeout: 30_000 }).toBeGreaterThanOrEqual(2); // rescheduled
 
-  await adminPage.getByRole('link', { name: 'Appointments' }).click();
+  await adminPage.getByRole('link', { name: 'Demo classes', exact: true }).click();
   await appointmentRow.getByRole('button', { name: 'Notifications' }).click();
   await expect(adminPage.getByText(/rescheduled.*provider accepted/i).first()).toBeVisible({ timeout: 30_000 });
   await appointmentRow.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -293,10 +293,10 @@ test('coach defaults, meeting links, search, calendar actions, deletion, and dea
   await studentRow.getByRole('button', { name: 'Delete student' }).click();
   await adminPage.getByRole('button', { name: 'Delete student data' }).click();
   await expect(
-    adminPage.getByText('Student record deleted. Past bookings remain without student details.'),
+    adminPage.getByText('Student record deleted. Past bookings remain without their details.'),
   ).toBeVisible();
 
-  await adminPage.getByRole('link', { name: 'Appointments' }).click();
+  await adminPage.getByRole('link', { name: 'Demo classes', exact: true }).click();
   const deletedAppointmentRow = adminPage.getByRole('article').filter({ hasText: booking.id });
   await expect(deletedAppointmentRow.getByText('Deleted student')).toBeVisible();
   await expect(deletedAppointmentRow.getByText('Cancelled', { exact: true })).toBeVisible();

@@ -18,6 +18,7 @@ import {
   type ChangeRequest,
   type ChangeRequestStatus,
 } from './api';
+import { useWords } from '../organization/useWords';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const tabs: { id: ChangeRequestStatus | 'all'; label: string }[] = [
@@ -96,6 +97,7 @@ function BeforeAfter({ before, after }: { before: string; after: string }) {
 
 /** A side-by-side view of what changes if the request is approved. */
 function RequestDetails({ request }: { request: ChangeRequest }) {
+  const w = useWords();
   const { before, proposed, instructor_timezone: coachZone } = request;
   switch (request.request_type) {
     case 'weekly_availability': {
@@ -140,7 +142,7 @@ function RequestDetails({ request }: { request: ChangeRequest }) {
           <BeforeAfter before={`Booked · ${moment(before?.starts_at, coachZone)}`} after="Cancelled" />
           {before?.student_name && (
             <p className="text-xs text-neutral-500">
-              Student: {before.student_name}
+              {w.Client}: {before.student_name}
               {before.student_timezone ? ` · their time ${moment(before.starts_at, before.student_timezone)}` : ''}
             </p>
           )}
@@ -152,7 +154,7 @@ function RequestDetails({ request }: { request: ChangeRequest }) {
           <BeforeAfter before={moment(before?.starts_at, coachZone)} after={moment(proposed.starts_at, coachZone)} />
           {before?.student_name && before.student_timezone && (
             <p className="text-xs text-neutral-500">
-              Student {before.student_name} · their time {moment(before.starts_at, before.student_timezone)} →{' '}
+              {w.Client} {before.student_name} · their time {moment(before.starts_at, before.student_timezone)} →{' '}
               {moment(proposed.starts_at, before.student_timezone)}
             </p>
           )}
@@ -164,6 +166,7 @@ function RequestDetails({ request }: { request: ChangeRequest }) {
 }
 
 export function RequestsPage() {
+  const w = useWords();
   const me = useMeQuery();
   const isAdmin = me.data?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -197,7 +200,9 @@ export function RequestsPage() {
     setAffected([]);
     try {
       const result = await approve({ id: request.id }).unwrap();
-      notify(`Approved: ${request.label.toLowerCase()} for ${request.instructor_name}. The coach has been notified.`);
+      notify(
+        `Approved: ${request.label.toLowerCase()} for ${request.instructor_name}. The ${w.staff} has been notified.`,
+      );
       setAffected(result.affected_bookings);
     } catch (failure) {
       setError(apiErrorDetail(failure) ?? 'The request could not be approved. Refresh and try again.');
@@ -233,7 +238,7 @@ export function RequestsPage() {
         <h2 className="text-2xl font-semibold tracking-tight text-heading">{isAdmin ? 'Approvals' : 'My requests'}</h2>
         <p className="mt-1 text-sm text-neutral-500">
           {isAdmin
-            ? 'Client demo requests and coach changes take effect only after you approve them.'
+            ? `${w.Client} booking requests and changes from your ${w.staffs} take effect only after you approve them.`
             : 'Changes you asked for. They take effect once an administrator approves them; you’re notified either way.'}
         </p>
       </header>
@@ -242,8 +247,8 @@ export function RequestsPage() {
         <nav aria-label="Approval queues" className="flex gap-1 rounded-xl bg-neutral-100 p-1 sm:inline-flex">
           {(
             [
-              ['bookings', 'Client bookings', counts?.booking_requests ?? 0],
-              ['changes', 'Coach changes', counts?.pending ?? 0],
+              ['bookings', `${w.Client} bookings`, counts?.booking_requests ?? 0],
+              ['changes', `${w.Staff} changes`, counts?.pending ?? 0],
             ] as const
           ).map(([id, label, count]) => (
             <button
@@ -324,7 +329,9 @@ export function RequestsPage() {
                 {tab === 'pending' ? 'Nothing waiting for approval' : 'No requests in this view'}
               </p>
               <p className="text-sm text-neutral-500">
-                {tab === 'pending' && isAdmin ? 'New coach requests appear here and every admin is notified.' : ' '}
+                {tab === 'pending' && isAdmin
+                  ? `New requests from ${w.staffs} appear here and every admin is notified.`
+                  : ' '}
               </p>
             </Card>
           ) : (
@@ -339,7 +346,7 @@ export function RequestsPage() {
                         <p className="mt-0.5 text-xs text-neutral-500">
                           Sent{' '}
                           {new Date(request.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{' '}
-                          · coach time zone {request.instructor_timezone}
+                          · {w.staff} time zone {request.instructor_timezone}
                         </p>
                       </div>
                       <span
@@ -354,7 +361,7 @@ export function RequestsPage() {
 
                     {request.coach_note && (
                       <p className="rounded-lg border-l-4 border-accent-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
-                        <span className="font-medium">Coach note:</span> {request.coach_note}
+                        <span className="font-medium">{w.Staff}’s note:</span> {request.coach_note}
                       </p>
                     )}
                     {request.review_note && (
@@ -371,7 +378,7 @@ export function RequestsPage() {
                             to={`/calendar?appointment=${request.appointment_id}`}
                             className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-neutral-600 hover:bg-neutral-100"
                           >
-                            View demo
+                            View {w.session}
                           </Link>
                         )}
                         {isAdmin ? (
@@ -443,7 +450,7 @@ export function RequestsPage() {
         onConfirm={() => void confirmReject()}
       >
         <label className="block text-sm font-medium text-neutral-700">
-          Note for the coach
+          Note for the {w.staff}
           <textarea
             autoFocus
             required

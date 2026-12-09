@@ -126,6 +126,7 @@ async def register(platform, client, slug: str) -> dict:
             "full_name": "Meera Iyer",
             "password": STRONG,
             "organization": org_body(slug),
+            "accept_terms": True,
         },
     )
     assert response.status_code == 201, response.text
@@ -177,6 +178,7 @@ async def test_register_with_an_emailed_code_then_wait_for_approval(platform, cl
             "full_name": "X",
             "password": STRONG,
             "organization": org_body(f"x{slug}"),
+            "accept_terms": True,
         },
     )
     assert again.status_code == 400
@@ -421,6 +423,17 @@ async def test_google_registers_new_people_and_links_existing_accounts(
             "ticket": ticket,
             "full_name": "Ravi Kumar",
             "organization": org_body(f"ravi-{uuid4().hex[:6]}"),
+        },
+    )
+    # Registering means accepting the terms of service and privacy policy.
+    assert registered.status_code == 422 and "accept the terms" in registered.json()["detail"]
+    registered = await client.post(
+        "/api/v1/organizations/register",
+        json={
+            "ticket": ticket,
+            "full_name": "Ravi Kumar",
+            "organization": org_body(f"ravi-{uuid4().hex[:6]}"),
+            "accept_terms": True,
         },
     )
     assert registered.status_code == 201  # no password needed: they sign in with Google

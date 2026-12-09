@@ -7,11 +7,14 @@ import { statusLink } from '../../lib/savedBookings';
 import { whatsappLink } from '../../lib/whatsapp';
 import type { PublicBookingReceipt } from './api';
 import { FollowBooking } from './FollowBooking';
+import type { Words } from '../organization/terms';
 
 /** Shown to a client right after they send a booking request. */
 export function RequestSent({
   receipt,
   coachName,
+  organizationName,
+  words,
   clientTimezone,
   contactPhone,
   publicKey,
@@ -19,6 +22,8 @@ export function RequestSent({
 }: {
   receipt: PublicBookingReceipt;
   coachName: string;
+  organizationName: string;
+  words: Words;
   clientTimezone: string;
   contactPhone: string | null;
   publicKey: string | null;
@@ -49,13 +54,13 @@ export function RequestSent({
       </span>
       <h3 className="mt-5 text-xl font-semibold text-heading">Request sent</h3>
       <p className="mt-2 text-sm leading-6 text-neutral-600">
-        Thank you! The academy will contact you by WhatsApp or phone to confirm your demo class with {coachName} on{' '}
-        <span className="font-medium text-neutral-800">{when}</span>.
+        Thank you! {organizationName} will contact you by WhatsApp or phone to confirm your {words.session} with{' '}
+        {coachName} on <span className="font-medium text-neutral-800">{when}</span>.
       </p>
       <div className="mx-auto mt-5 max-w-xs rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
         <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">Your booking reference</p>
         <p className="mt-1 font-mono text-2xl font-semibold tracking-wider text-heading">{receipt.reference}</p>
-        <p className="mt-1 text-xs text-neutral-500">Quote it if you call or message the academy.</p>
+        <p className="mt-1 text-xs text-neutral-500">Quote it if you call or message {organizationName}.</p>
       </div>
 
       <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:justify-center">
@@ -74,6 +79,8 @@ export function RequestSent({
               ends_at: receipt.ends_at,
               coachName,
               confirmed: false,
+              sessionName: words.Session,
+              staffName: words.Staff,
             })
           }
         >
@@ -97,18 +104,18 @@ export function RequestSent({
       )}
       {contactPhone && (
         <a
-          href={whatsappLink(contactPhone, `Hello, I sent a demo class request. Reference: ${receipt.reference}`)}
+          href={whatsappLink(contactPhone, `Hello, I sent a ${words.session} request. Reference: ${receipt.reference}`)}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-success-800 hover:bg-success-50"
         >
           <MessageCircle size={16} aria-hidden="true" />
-          Message the academy on WhatsApp
+          Message {organizationName} on WhatsApp
         </a>
       )}
       <div className="mt-6 border-t border-neutral-100 pt-5">
         <Button variant="ghost" onClick={onBookAnother}>
-          Book another demo
+          Book another {words.session}
         </Button>
       </div>
     </Card>

@@ -1,3 +1,4 @@
+import type { Terms } from '../organization/terms';
 import { api } from '../../app/store/api';
 import type { ThemePreference } from '../appearance/ThemeContext';
 
@@ -9,6 +10,8 @@ export type OrganizationSummary = {
   slug: string;
   status: OrganizationStatus;
   role: 'admin' | 'coach';
+  /** The organisation's own words for staff, clients and bookings. */
+  terms?: Partial<Terms>;
 };
 
 export type User = {
@@ -35,6 +38,8 @@ export type PlatformInfo = {
   email_enabled: boolean;
   google_enabled: boolean;
   registration_open: boolean;
+  /** Who runs the service, for the Terms and Privacy pages. */
+  legal?: { name: string | null; contact_email: string | null; address: string | null; terms_version: string };
 };
 
 export type OrganizationDetailsInput = {
@@ -95,12 +100,18 @@ export const authApi = api.injectEndpoints({
     }),
     registerOrganization: build.mutation<
       User,
-      { ticket: string; full_name: string; password?: string | undefined; organization: OrganizationDetailsInput }
+      {
+        ticket: string;
+        full_name: string;
+        password?: string | undefined;
+        organization: OrganizationDetailsInput;
+        accept_terms: boolean;
+      }
     >({
       query: (body) => ({ url: '/organizations/register', method: 'POST', body }),
       invalidatesTags: ['Dashboard'],
     }),
-    createOrganization: build.mutation<User, { organization: OrganizationDetailsInput }>({
+    createOrganization: build.mutation<User, { organization: OrganizationDetailsInput; accept_terms: boolean }>({
       query: (body) => ({ url: '/organizations', method: 'POST', body }),
       invalidatesTags: ['Dashboard'],
     }),

@@ -46,7 +46,8 @@ RESERVED_SLUGS = frozenset(
         "admin", "api", "app", "appointments", "availability", "billing", "book", "book-demo",
         "booking-status", "calendar", "coaches", "dashboard", "docs", "forgot-password", "health",
         "help", "infinity", "instructors", "meeting-scheduler", "login", "logout", "my-requests", "owner", "platform",
-        "profile", "register", "requests", "reset-password", "settings", "signin", "signup",
+        "privacy", "profile", "register", "requests", "reset-password", "settings", "signin", "signup",
+        "terms", "fields", "pricing", "about", "contact", "features",
         "static", "students", "support", "team", "www",
     }
 )  # fmt: skip
@@ -103,7 +104,32 @@ class Organization(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     subscription_status: Mapped[str | None] = mapped_column(String(24))
     razorpay_subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The organisation's own words for its staff and its clients (e.g. Teacher / Pupil),
+    # used across screens, booking pages and messages.
+    staff_term: Mapped[str] = mapped_column(String(40), nullable=False, default="Coach")
+    staff_term_plural: Mapped[str] = mapped_column(String(40), nullable=False, default="Coaches")
+    client_term: Mapped[str] = mapped_column(String(40), nullable=False, default="Student")
+    client_term_plural: Mapped[str] = mapped_column(String(40), nullable=False, default="Students")
+    session_term: Mapped[str] = mapped_column(String(40), nullable=False, default="Appointment")
+    session_term_plural: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="Appointments"
+    )
+    # Which version of the terms the registering admin accepted, and when.
+    terms_version: Mapped[str | None] = mapped_column(String(20))
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     plan: Mapped[Plan] = relationship(lazy="joined")
+
+    @property
+    def terms(self) -> dict[str, str]:
+        return {
+            "staff": self.staff_term or "Coach",
+            "staff_plural": self.staff_term_plural or "Coaches",
+            "client": self.client_term or "Student",
+            "client_plural": self.client_term_plural or "Students",
+            "session": self.session_term or "Appointment",
+            "session_plural": self.session_term_plural or "Appointments",
+        }
+
     __table_args__ = (
         CheckConstraint(
             "status in ('pending', 'active', 'suspended', 'declined')",

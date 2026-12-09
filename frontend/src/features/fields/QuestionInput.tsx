@@ -92,7 +92,7 @@ export function QuestionInput({ question, value, onChange, side = 'client', disa
         </legend>
         <Help
           id={helpId}
-          text={question.help_text ?? 'The range of clients this coach can take. Leave a side empty for no limit.'}
+          text={question.help_text ?? 'The range this person can take. Leave a side empty for no limit.'}
         />
         <div className="grid grid-cols-2 gap-3">
           {(['min', 'max'] as const).map((side) => (
@@ -119,7 +119,7 @@ export function QuestionInput({ question, value, onChange, side = 'client', disa
         <legend>
           <Legend question={question} />
         </legend>
-        <Help id={helpId} text={question.help_text ?? 'Choose everything this coach offers.'} />
+        <Help id={helpId} text={question.help_text ?? 'Choose everything this person offers.'} />
         <Choices question={question} value={value} onChange={onChange} disabled={disabled} many />
       </fieldset>
     );

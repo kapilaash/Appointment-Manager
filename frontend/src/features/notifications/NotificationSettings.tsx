@@ -27,12 +27,16 @@ import {
 const PREFERENCES: { key: keyof NotificationPreferences; label: string; hint: string; adminOnly?: boolean }[] = [
   {
     key: 'booking_requests',
-    label: 'New client booking requests',
-    hint: 'A client asked for a demo, or a request expired unanswered.',
+    label: 'New booking requests',
+    hint: 'Someone asked to book, or a request expired unanswered.',
     adminOnly: true,
   },
-  { key: 'change_requests', label: 'Coach change requests', hint: 'Waiting for approval, approved or not approved.' },
-  { key: 'booking_updates', label: 'Bookings for my classes', hint: 'Confirmed, moved or cancelled demo classes.' },
+  {
+    key: 'change_requests',
+    label: 'Change requests from your team',
+    hint: 'Waiting for approval, approved or not approved.',
+  },
+  { key: 'booking_updates', label: 'Bookings with me', hint: 'Confirmed, moved or cancelled bookings.' },
 ];
 
 /** Profile section: turn push on for this device, test it, and choose what to be told about. */

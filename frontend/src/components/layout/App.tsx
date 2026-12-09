@@ -43,6 +43,7 @@ import { ToastProvider } from '../ui/Toast';
 import { MobileWorkspaceNav } from './MobileWorkspaceNav';
 import { OfflineBanner } from './OfflineBanner';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { wordsFrom } from '../../features/organization/terms';
 
 const adminLinks = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
@@ -100,7 +101,11 @@ function initials(name: string | undefined, email: string) {
 function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const name = user.full_name;
   const email = user.email;
-  const role = user.is_platform_owner ? 'platform owner' : user.role === 'instructor' ? 'coach' : (user.role ?? '');
+  const role = user.is_platform_owner
+    ? 'platform owner'
+    : user.role === 'instructor'
+      ? wordsFrom(user.organization?.terms).staff
+      : (user.role ?? '');
   const otherOrganizations = (user.organizations ?? []).filter((item) => item.id !== user.organization?.id);
   const [switchOrganization] = useSwitchOrganizationMutation();
   const [open, setOpen] = useState(false);
@@ -326,8 +331,20 @@ export function App() {
   if (!owner && ownerPage) return <Navigate to="/" replace />;
   const requestsPath = user.role === 'admin' ? '/requests' : '/my-requests';
   const pendingCount = (pending?.pending ?? 0) + (pending?.booking_requests ?? 0);
+  const words = wordsFrom(user.organization?.terms);
+  // The organisation's own words (e.g. "Teachers", "Book a consultation").
+  const ownWords: Record<string, string> = owner
+    ? {}
+    : {
+        '/book': `Book ${words.aSession}`,
+        '/instructors': words.Staffs,
+        '/students': words.Clients,
+        '/appointments': words.Sessions,
+        ...(user.role === 'admin' ? {} : { '/calendar': `My ${words.sessions}` }),
+      };
   const links = (owner ? ownerLinks : user.role === 'admin' ? adminLinks : instructorLinks).map((link) => ({
     ...link,
+    label: ownWords[link.to] ?? link.label,
     badge: link.to === requestsPath ? pendingCount : 0,
   }));
   const title = pageTitle(location.pathname, links);
@@ -430,7 +447,11 @@ export function App() {
                 <div className="hidden text-right sm:block">
                   <p className="text-sm font-medium text-neutral-800">{user.full_name || user.email}</p>
                   <p className="text-xs capitalize text-neutral-500">
-                    {owner ? 'Platform owner' : user.role === 'instructor' ? 'Coach' : user.role}
+                    {owner
+                      ? 'Platform owner'
+                      : user.role === 'instructor'
+                        ? wordsFrom(user.organization?.terms).Staff
+                        : user.role}
                   </p>
                 </div>
                 <AccountMenu user={user} onSignOut={() => void signOut()} />

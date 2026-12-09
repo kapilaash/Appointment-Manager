@@ -72,7 +72,7 @@ test('admins define a matching field, coaches get skills, and booking offers onl
 
   // --- Admins see every coach, but a mismatch needs a reason.
   await admin.getByRole('link', { name: 'Book a demo' }).click();
-  await expect(admin.getByRole('heading', { name: 'Schedule a demo class' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Book a demo class' })).toBeVisible();
   await admin.getByLabel(`Sicilian ${unique}`).check();
   const staffOptions = admin.getByLabel('Available coaches').locator('option');
   await expect

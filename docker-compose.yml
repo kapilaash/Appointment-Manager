@@ -90,6 +90,10 @@ services:
       # the restricted application role instead (created by migration 0014).
       DB_SET_ROLE: ${DB_SET_ROLE:-infinity_app}
       PLATFORM_OWNER_EMAIL: ${PLATFORM_OWNER_EMAIL:-}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      TERMS_VERSION: ${TERMS_VERSION:-2026-12-09}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
@@ -150,6 +154,10 @@ services:
       # the restricted application role instead (created by migration 0014).
       DB_SET_ROLE: ${DB_SET_ROLE:-infinity_app}
       PLATFORM_OWNER_EMAIL: ${PLATFORM_OWNER_EMAIL:-}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      TERMS_VERSION: ${TERMS_VERSION:-2026-12-09}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}

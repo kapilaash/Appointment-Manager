@@ -6,6 +6,16 @@ import type { Page, Route } from '@playwright/test';
  */
 export const FROZEN_NOW = new Date('2026-03-10T09:30:00Z');
 
+// Thirumal Chess Academy's own words (see Organisation & plan → Your words).
+const thirumalTerms = {
+  staff: 'Coach',
+  staff_plural: 'Coaches',
+  client: 'Student',
+  client_plural: 'Students',
+  session: 'Demo class',
+  session_plural: 'Demo classes',
+};
+
 const admin = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'admin@example.com',
@@ -21,6 +31,7 @@ const admin = {
     slug: 'thirumal-chess-academy',
     status: 'active',
     role: 'admin',
+    terms: thirumalTerms,
   },
   organizations: [
     { id: 'org-1', name: 'Thirumal Chess Academy', slug: 'thirumal-chess-academy', status: 'active', role: 'admin' },
@@ -583,7 +594,8 @@ export async function mockApi(
       return respond(route, {
         reference: 'TCA-A6XXXX',
         status: 'requested',
-        next_steps: 'Your request has been sent. The academy will contact you by WhatsApp or phone to confirm it.',
+        next_steps:
+          'Your request has been sent. Thirumal Chess Academy will contact you by WhatsApp or phone to confirm it.',
         starts_at: '2026-03-12T13:30:00Z',
         ends_at: '2026-03-12T14:30:00Z',
         client_timezone: 'America/Chicago',
@@ -594,6 +606,8 @@ export async function mockApi(
         meeting_url: null,
         academy_contact_phone: '+919876543210',
         push_public_key: null,
+        organization_name: 'Thirumal Chess Academy',
+        terms: thirumalTerms,
       });
     if (path === '/change-requests')
       return respond(route, {

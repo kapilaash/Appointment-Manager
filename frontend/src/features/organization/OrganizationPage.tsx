@@ -9,6 +9,8 @@ import { cn } from '../../lib/cn';
 import { whatsappShareLink } from '../../lib/whatsapp';
 import { useMeQuery } from '../auth/api';
 import { BillingCard } from './BillingCard';
+import { WordsCard } from './WordsCard';
+import { DataCard } from './DataCard';
 import {
   formatPrice,
   useMyOrganizationQuery,
@@ -19,12 +21,13 @@ import {
   type OrganizationDetails,
 } from './api';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { useWords } from '../organization/useWords';
 
 /** "2 more admin seats and 5 more coach seats", leaving out zeros. */
-function extraSeats(admins: number, coaches: number, lead = '') {
+function extraSeats(admins: number, coaches: number, lead = '', staff = 'coach') {
   const parts = [
     admins > 0 ? `${admins} more admin seat${admins === 1 ? '' : 's'}` : '',
-    coaches > 0 ? `${coaches} more coach seat${coaches === 1 ? '' : 's'}` : '',
+    coaches > 0 ? `${coaches} more ${staff} seat${coaches === 1 ? '' : 's'}` : '',
   ].filter(Boolean);
   return parts.length ? `${lead}${parts.join(' and ')}` : '';
 }
@@ -57,6 +60,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 }
 
 function BookingLink({ organization }: { organization: OrganizationDetails }) {
+  const w = useWords();
   const { notify } = useToast();
   const qr = useMemo(() => {
     const code = qrcode(0, 'M');
@@ -95,7 +99,7 @@ function BookingLink({ organization }: { organization: OrganizationDetails }) {
               Copy link
             </Button>
             <a
-              href={whatsappShareLink(`Book a demo class with ${organization.name}: ${organization.booking_url}`)}
+              href={whatsappShareLink(`Book ${w.aSession} with ${organization.name}: ${organization.booking_url}`)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-success-200 bg-success-50 px-4 text-sm font-semibold text-success-800"
@@ -128,6 +132,7 @@ function BookingLink({ organization }: { organization: OrganizationDetails }) {
 }
 
 function Details({ organization }: { organization: OrganizationDetails }) {
+  const w = useWords();
   const [name, setName] = useState(organization.name);
   const [phone, setPhone] = useState(organization.contact_phone ?? '');
   const [save, result] = useUpdateOrganizationMutation();
@@ -159,7 +164,7 @@ function Details({ organization }: { organization: OrganizationDetails }) {
           />
         </label>
         <label className="block text-sm font-medium text-neutral-700">
-          Contact number for clients
+          Contact number for {w.clients}
           <input
             type="tel"
             inputMode="tel"
@@ -199,6 +204,7 @@ function Details({ organization }: { organization: OrganizationDetails }) {
 }
 
 function Seats({ organization }: { organization: OrganizationDetails }) {
+  const w = useWords();
   const requests = useSeatRequestsQuery();
   const [ask, askResult] = useRequestSeatsMutation();
   const [withdraw] = useWithdrawSeatRequestMutation();
@@ -231,20 +237,20 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
           <h3 className="font-semibold text-heading">Seats</h3>
           <p className="mt-1 text-sm text-neutral-500">
             {organization.plan.name} plan
-            {extraSeats(organization.extra_admins, organization.extra_coaches, ' plus ')}. Unused invitations hold a
-            seat until they expire.
+            {extraSeats(organization.extra_admins, organization.extra_coaches, ' plus ', w.staff)}. Unused invitations
+            hold a seat until they expire.
           </p>
         </div>
         <Users size={20} className="shrink-0 text-neutral-400" aria-hidden="true" />
       </div>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         <Meter label="Admins" used={usage.admins + usage.pending_admin_invites} limit={usage.admin_limit} />
-        <Meter label="Coaches" used={usage.coaches + usage.pending_coach_invites} limit={usage.coach_limit} />
+        <Meter label={w.Staffs} used={usage.coaches + usage.pending_coach_invites} limit={usage.coach_limit} />
       </div>
 
       {waiting ? (
         <div className="mt-5 flex flex-col gap-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>Waiting for approval: {extraSeats(waiting.extra_admins, waiting.extra_coaches)}.</span>
+          <span>Waiting for approval: {extraSeats(waiting.extra_admins, waiting.extra_coaches, '', w.staff)}.</span>
           <Button variant="secondary" onClick={() => void withdraw(waiting.id)}>
             Withdraw
           </Button>
@@ -265,7 +271,7 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
               />
             </label>
             <label className="text-sm text-neutral-700">
-              More coaches
+              More {w.staffs}
               <input
                 type="number"
                 min={0}
@@ -308,8 +314,8 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
                 {item.status === 'approved' ? (
                   <Check size={12} className="text-success-700" aria-hidden="true" />
                 ) : null}
-                {new Date(item.created_at).toLocaleDateString()}: {extraSeats(item.extra_admins, item.extra_coaches)} ·{' '}
-                {item.status}
+                {new Date(item.created_at).toLocaleDateString()}:{' '}
+                {extraSeats(item.extra_admins, item.extra_coaches, '', w.staff)} · {item.status}
                 {item.review_note ? ` (${item.review_note})` : ''}
               </li>
             ))}
@@ -358,8 +364,10 @@ export function OrganizationPage() {
           {me.data?.role === 'admin' && (
             <>
               <Seats organization={data} />
+              <WordsCard organization={data} />
               <BillingCard organization={data} />
               <Details organization={data} />
+              <DataCard />
             </>
           )}
         </>

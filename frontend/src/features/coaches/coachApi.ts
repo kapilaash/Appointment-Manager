@@ -1,5 +1,6 @@
 import { baseApi } from '@/app/store/baseApi';
 import type { Answers, Question } from '../fields/api';
+import type { Terms } from '../organization/terms';
 
 export interface Coach {
   id: string;
@@ -38,6 +39,7 @@ export interface InvitationInfo {
   account_exists: boolean;
   /** Skill questions the organisation asks new coaches. */
   signup_fields?: Question[];
+  terms?: Partial<Terms>;
 }
 
 export interface CoachRegistration {

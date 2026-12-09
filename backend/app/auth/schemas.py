@@ -43,6 +43,7 @@ class CoachInvitationOut(BaseModel):
     account_exists: bool
     # Skill questions the organisation asks new coaches (empty for admins).
     signup_fields: list[dict[str, Any]] = []
+    terms: dict[str, str] = {}
 
 
 class InvitationAcceptIn(CoachInvitationTokenIn):
@@ -144,6 +145,8 @@ class OrganizationSummary(BaseModel):
     slug: str
     status: str
     role: str  # "admin" | "coach"
+    # The organisation's words for its staff and clients (see Organization.terms).
+    terms: dict[str, str] = {}
 
 
 class UserResponse(BaseModel):

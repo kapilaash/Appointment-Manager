@@ -8,6 +8,7 @@ import { PENDING_INVITATION_KEY } from '../../lib/invitations';
 import { googleSignInUrl, useAcceptInvitationMutation, useMeQuery, usePlatformInfoQuery } from '../auth/api';
 import { GoogleButton } from '../auth/GoogleButton';
 import type { Answers } from '../fields/api';
+import { wordsFrom } from '../organization/terms';
 import { answeredOnly } from '../fields/fieldValues';
 import { QuestionInput } from '../fields/QuestionInput';
 import { PRODUCT_NAME } from '../../lib/brand';
@@ -32,13 +33,14 @@ export function CoachRegistrationPage() {
   const signedInAs = me.data?.email;
   const [skills, setSkills] = useState<Answers>({});
   const skillQuestions = invite.data?.signup_fields ?? [];
+  const w = wordsFrom(invite.data?.terms);
   const skillsForm =
     skillQuestions.length > 0 ? (
       <fieldset className="space-y-4 rounded-xl border border-neutral-200 p-4 text-left">
         <legend className="px-1 text-sm font-semibold text-neutral-800">Your skills</legend>
         <p className="text-xs text-neutral-500">
-          {invite.data?.organization_name} uses these to offer you the right clients. You can change them later in your
-          profile.
+          {invite.data?.organization_name} uses these to offer you the right {w.clients}. You can change them later in
+          your profile.
         </p>
         {skillQuestions.map((question) => (
           <QuestionInput
@@ -75,7 +77,7 @@ export function CoachRegistrationPage() {
       .unwrap()
       .catch(() => {
         setValidationError(
-          'This invitation is invalid, expired, or already used. Ask the academy admin for a new link.',
+          'This invitation is invalid, expired, or already used. Ask your organisation’s admin for a new link.',
         );
       });
   }, [token, validateInvitation]);
@@ -109,7 +111,7 @@ export function CoachRegistrationPage() {
 
   const error =
     validationError ||
-    (!token ? 'This invitation link is missing its token. Ask the academy admin for a new link.' : '') ||
+    (!token ? 'This invitation link is missing its token. Ask your organisation’s admin for a new link.' : '') ||
     (invite.isError ? 'This invitation is invalid or expired.' : '');
   return (
     <main className="grid min-h-screen place-items-center bg-neutral-50 px-4 py-10">
@@ -121,7 +123,7 @@ export function CoachRegistrationPage() {
         {invite.data && !result.isSuccess && (
           <p className="mt-2 text-sm text-neutral-600">
             Invitation for <strong>{invite.data.email}</strong> as{' '}
-            {invite.data.role === 'admin' ? 'an admin' : 'a coach'}
+            {invite.data.role === 'admin' ? 'an admin' : w.aStaff}
           </p>
         )}
         {invite.data?.account_exists && (
@@ -151,7 +153,7 @@ export function CoachRegistrationPage() {
         {invite.isLoading && <p className="mt-5 text-sm text-neutral-500">Checking your invitation…</p>}
         {result.isSuccess ? (
           <div className="mt-6 rounded-xl bg-success-50 p-4 text-sm text-success-800" role="status">
-            Your coach account is ready.{' '}
+            Your account is ready.{' '}
             <a className="font-semibold underline" href="/">
               Sign in
             </a>{' '}
@@ -177,7 +179,7 @@ export function CoachRegistrationPage() {
               />
             </label>
             <label className="block text-sm font-medium text-neutral-700">
-              Name shown to students
+              Name shown to {w.clients}
               <input
                 maxLength={150}
                 value={displayName}
@@ -193,7 +195,7 @@ export function CoachRegistrationPage() {
               onCountryCodeChange={setCountryCode}
               onTimezoneChange={setTimezone}
               countryLabel="Country where you live"
-              timezoneLabel="Coach time zone"
+              timezoneLabel="Your time zone"
             />
             {skillsForm}
             <label className="block text-sm font-medium text-neutral-700">
@@ -234,7 +236,7 @@ export function CoachRegistrationPage() {
               disabled={result.isLoading || !password || password !== confirmPassword}
               className="w-full rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
             >
-              {result.isLoading ? 'Creating account…' : 'Create coach account'}
+              {result.isLoading ? 'Creating account…' : 'Create account'}
             </button>
           </form>
         ) : error ? (

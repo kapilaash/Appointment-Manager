@@ -96,10 +96,18 @@ class RegisterIn(BaseModel):
     # Required unless the email was verified with Google (they can sign in with Google).
     password: str | None = Field(default=None, max_length=128)
     organization: OrganizationIn
+    # The registering admin accepts the terms of service and the privacy policy.
+    accept_terms: bool = False
 
 
 class CreateOrganizationIn(BaseModel):
     organization: OrganizationIn
+    accept_terms: bool = False
+
+
+def _require_terms(accepted: bool) -> None:
+    if not accepted:
+        raise HTTPException(422, "Please accept the terms of service and privacy policy.")
 
 
 class EmailIn(BaseModel):
@@ -120,6 +128,12 @@ async def platform_info() -> dict:
         "email_enabled": settings.EMAIL_ENABLED,
         "google_enabled": google.google_enabled(),
         "registration_open": True,
+        "legal": {
+            "name": settings.LEGAL_NAME or None,
+            "contact_email": settings.LEGAL_CONTACT_EMAIL or settings.PLATFORM_OWNER_EMAIL or None,
+            "address": settings.LEGAL_ADDRESS or None,
+            "terms_version": settings.TERMS_VERSION,
+        },
     }
 
 
@@ -227,6 +241,8 @@ async def _create_pending_organization(
         reference_prefix=reference_prefix(data.name),
         plan_id=free.id,
         created_by=user.id,
+        terms_version=settings.TERMS_VERSION,
+        terms_accepted_at=datetime.now(UTC),
     )
     db.add(organization)
     await db.flush()
@@ -275,6 +291,7 @@ async def register_organization(
     db: AsyncSession = Depends(get_db_session),
 ) -> UserResponse:
     """A new person registers their organisation (after verifying their email)."""
+    _require_terms(data.accept_terms)
     await _limit_registrations(request)
     redis = get_redis_client()
     proof = await verification.peek_ticket(redis, data.ticket)
@@ -318,6 +335,7 @@ async def create_organization(
     db: AsyncSession = Depends(get_db_session),
 ) -> UserResponse:
     """Someone who already has an account registers another organisation."""
+    _require_terms(data.accept_terms)
     await _limit_registrations(request)
     if user.is_platform_owner:
         raise HTTPException(409, "Use a separate account to run an organisation.")

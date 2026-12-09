@@ -6,6 +6,7 @@ import { useMyOrganizationQuery } from '../organization/api';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { SkillsEditor } from '../fields/SkillsEditor';
+import { useWords } from '../organization/useWords';
 import {
   useInviteCoachMutation,
   useIssueCoachPasswordResetMutation,
@@ -39,6 +40,7 @@ function countryLabel(countryCode: string | null): string {
 }
 
 export function CoachAdminPage() {
+  const w = useWords();
   const coaches = useListCoachesQuery();
   const [inviteCoach, inviteResult] = useInviteCoachMutation();
   const [setCoachActive, activeResult] = useSetCoachActiveMutation();
@@ -67,7 +69,7 @@ export function CoachAdminPage() {
       const result = await inviteCoach({ email, role }).unwrap();
       setInviteLink(result.registration_url ?? '');
       setInviteEmailSent(result.email_sent);
-      const who = result.role === 'admin' ? 'an admin' : 'a coach';
+      const who = result.role === 'admin' ? 'an admin' : w.aStaff;
       const existing = result.account_exists
         ? ` They already have a ${PRODUCT_NAME} account, so they sign in and accept.`
         : '';
@@ -88,12 +90,12 @@ export function CoachAdminPage() {
       await setCoachActive({ id: coach.id, active: !coach.is_active }).unwrap();
       setNotice(
         coach.is_active
-          ? 'Coach deactivated. New bookings are disabled and existing classes are preserved.'
-          : 'Coach activated. Sign-in and booking availability follow the coach account settings.',
+          ? `${w.Staff} deactivated. New bookings are disabled and existing ${w.sessions} are kept.`
+          : `${w.Staff} activated. They can sign in again and be booked if they’re marked available.`,
       );
       setPendingCoach(null);
     } catch (requestError) {
-      setError(`Could not update this coach account. ${describeRequestError(requestError)}`);
+      setError(`Could not update this account. ${describeRequestError(requestError)}`);
     }
   }
 
@@ -121,7 +123,7 @@ export function CoachAdminPage() {
   async function copyLink(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setNotice('Link copied. Send it to the coach through a private channel.');
+      setNotice('Link copied. Send it to them through a private channel.');
     } catch {
       setNotice('Select and copy the link, then send it through a private channel.');
     }
@@ -133,13 +135,13 @@ export function CoachAdminPage() {
         <p className="text-sm font-semibold text-accent-700">Administrator workspace</p>
         <h1 className="mt-1 text-2xl font-semibold text-heading">Team</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-          Invite admins and coaches, manage their access to your organisation, and issue password resets. Passwords are
-          never visible to admins.
+          Invite admins and {w.staffs}, manage their access to your organisation, and issue password resets. Passwords
+          are never visible to admins.
         </p>
         {usage && (
           <p className="mt-2 text-sm text-neutral-700">
             Seats: {usage.admins + usage.pending_admin_invites}/{usage.admin_limit} admins ·{' '}
-            {usage.coaches + usage.pending_coach_invites}/{usage.coach_limit} coaches{' '}
+            {usage.coaches + usage.pending_coach_invites}/{usage.coach_limit} {w.staffs}{' '}
             <Link to="/organization" className="font-semibold text-accent-700 underline underline-offset-2">
               Need more?
             </Link>
@@ -174,7 +176,7 @@ export function CoachAdminPage() {
             onChange={(event) => setRole(event.target.value as 'admin' | 'coach')}
             className="rounded-lg border border-neutral-300 bg-surface px-3 py-2.5 text-sm"
           >
-            <option value="coach">as a coach</option>
+            <option value="coach">as {w.aStaff}</option>
             <option value="admin">as an admin</option>
           </select>
           <button
@@ -187,7 +189,7 @@ export function CoachAdminPage() {
         {inviteLink && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <input
-              aria-label="One-time coach registration link"
+              aria-label="One-time registration link"
               readOnly
               value={inviteLink}
               onFocus={(event) => event.currentTarget.select()}
@@ -278,15 +280,13 @@ export function CoachAdminPage() {
 
       <section className="overflow-hidden rounded-xl border border-neutral-200 bg-surface shadow-sm">
         <div className="border-b border-neutral-200 px-5 py-4">
-          <h2 className="font-semibold text-neutral-900">Coaches</h2>
+          <h2 className="font-semibold text-neutral-900">People</h2>
         </div>
         {coaches.isLoading ? (
-          <p className="p-5 text-sm text-neutral-500">Loading coach accounts…</p>
+          <p className="p-5 text-sm text-neutral-500">Loading accounts…</p>
         ) : coaches.isError ? (
           <div className="flex flex-col items-start gap-3 p-5">
-            <p className="text-sm text-danger-700">
-              Could not load coach accounts. {describeRequestError(coaches.error)}
-            </p>
+            <p className="text-sm text-danger-700">Could not load accounts. {describeRequestError(coaches.error)}</p>
             <button
               type="button"
               onClick={() => void coaches.refetch()}
@@ -307,7 +307,7 @@ export function CoachAdminPage() {
                         {coach.is_you ? ' (you)' : ''}
                       </h3>
                       <p className="mt-0.5 truncate text-xs text-neutral-500">
-                        {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
+                        {coach.member_role === 'admin' ? 'Admin' : w.Staff} · {coach.full_name}
                       </p>
                     </div>
                     <span
@@ -396,7 +396,7 @@ export function CoachAdminPage() {
                             {coach.is_you ? ' (you)' : ''}
                           </div>
                           <div className="text-xs text-neutral-500">
-                            {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
+                            {coach.member_role === 'admin' ? 'Admin' : w.Staff} · {coach.full_name}
                           </div>
                         </td>
                         <td className="overflow-hidden whitespace-nowrap px-5 py-4 text-neutral-700">
@@ -492,8 +492,8 @@ export function CoachAdminPage() {
           </>
         ) : (
           <div className="p-8 text-center">
-            <p className="font-medium text-neutral-800">No coach accounts yet</p>
-            <p className="mt-1 text-sm text-neutral-500">Create an invitation above to let a coach register.</p>
+            <p className="font-medium text-neutral-800">Nobody has joined yet</p>
+            <p className="mt-1 text-sm text-neutral-500">Create an invitation above to let someone join.</p>
           </div>
         )}
       </section>
@@ -504,14 +504,14 @@ export function CoachAdminPage() {
             ? `Deactivate ${pendingCoach.display_name}?`
             : pendingCoach
               ? `Activate ${pendingCoach.display_name}?`
-              : 'Confirm coach update'
+              : 'Confirm update'
         }
         description={
           pendingCoach?.is_active
-            ? 'The coach will lose sign-in access and will no longer appear in new demo bookings. Existing scheduled classes and their records are preserved.'
-            : 'The coach will be able to sign in again. New bookings will be available if the coach is marked available for booking.'
+            ? `They will lose sign-in access and won’t appear in new bookings. Existing ${w.sessions} and their records are kept.`
+            : 'They will be able to sign in again, and can be booked if they’re marked available for booking.'
         }
-        confirmLabel={pendingCoach?.is_active ? 'Deactivate coach' : 'Activate coach'}
+        confirmLabel={`${pendingCoach?.is_active ? 'Deactivate' : 'Activate'} ${pendingCoach?.member_role === 'admin' ? 'admin' : w.staff}`}
         destructive={Boolean(pendingCoach?.is_active)}
         busy={activeResult.isLoading}
         onClose={() => setPendingCoach(null)}

@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card';
 import { useAppointmentsQuery, useDashboardQuery } from '../appointments/api';
 import { useNow } from '../../lib/useNow';
 import type { User } from '../auth/api';
+import { useWords } from '../organization/useWords';
 
 function Metric({
   label,
@@ -45,6 +46,7 @@ function Metric({
 }
 
 export function DashboardPage({ user }: { user: User }) {
+  const w = useWords();
   const summary = useDashboardQuery();
   const [upcomingWindow] = useState(() => ({
     start: new Date().toISOString(),
@@ -62,10 +64,12 @@ export function DashboardPage({ user }: { user: User }) {
         <div>
           <p className="text-sm text-neutral-500">{format(new Date(), 'EEEE, MMMM d, yyyy')}</p>
           <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">
-            {instructor ? 'Your coaching schedule' : 'Good morning, ready to plan?'}
+            {instructor ? 'Your schedule' : 'Good morning, ready to plan?'}
           </h2>
           <p className="mt-1 text-sm text-neutral-500">
-            {instructor ? 'Here’s what’s coming up with your students.' : 'Here’s what’s happening across the academy.'}
+            {instructor
+              ? `Here’s what’s coming up with your ${w.clients}.`
+              : 'Here’s what’s happening across your organisation.'}
           </p>
         </div>
         {!instructor && (
@@ -74,7 +78,7 @@ export function DashboardPage({ user }: { user: User }) {
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:w-auto"
           >
             <Plus size={17} />
-            Schedule a demo
+            Book {w.aSession}
           </Link>
         )}
       </div>
@@ -88,16 +92,16 @@ export function DashboardPage({ user }: { user: User }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {!instructor && (
           <Metric
-            label="Instructors"
+            label={w.Staffs}
             value={summary.data?.total_instructors}
-            caption="Active coaching team"
+            caption="Active and available"
             icon={Users}
           />
         )}
         <Metric
-          label="Today’s demos"
+          label={`Today’s ${w.sessions}`}
           value={summary.data?.today_appointments}
-          caption="Classes scheduled for today"
+          caption="Scheduled for today"
           icon={CalendarCheck2}
           tone="green"
         />
@@ -110,7 +114,7 @@ export function DashboardPage({ user }: { user: User }) {
         <Metric
           label="Cancelled"
           value={summary.data?.cancelled_appointments}
-          caption="Appointments cancelled"
+          caption={`${w.Sessions} cancelled`}
           icon={XCircle}
           tone={summary.data?.cancelled_appointments ? 'rose' : 'green'}
         />
@@ -118,7 +122,7 @@ export function DashboardPage({ user }: { user: User }) {
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4 sm:px-6">
           <div>
-            <h3 className="font-semibold text-neutral-900">Upcoming demos</h3>
+            <h3 className="font-semibold text-neutral-900">Upcoming {w.sessions}</h3>
             <p className="mt-1 text-sm text-neutral-500">Your next scheduled sessions</p>
           </div>
           <Link
@@ -149,7 +153,7 @@ export function DashboardPage({ user }: { user: User }) {
                     </span>
                   </div>
                   <div>
-                    <p className="font-medium text-neutral-900">{item.student?.name ?? 'Deleted student'}</p>
+                    <p className="font-medium text-neutral-900">{item.student?.name ?? `Deleted ${w.client}`}</p>
                     <p className="mt-0.5 text-sm text-neutral-500">
                       {item.instructor_name} · {format(new Date(item.starts_at), 'EEE, h:mm a')}
                     </p>
@@ -166,14 +170,14 @@ export function DashboardPage({ user }: { user: User }) {
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-neutral-100 text-neutral-500">
               <CalendarCheck2 size={21} />
             </div>
-            <h4 className="mt-4 font-semibold text-neutral-900">No demos scheduled yet</h4>
-            <p className="mt-1 text-sm text-neutral-500">When a demo is booked, it will appear here.</p>
+            <h4 className="mt-4 font-semibold text-neutral-900">No {w.sessions} scheduled yet</h4>
+            <p className="mt-1 text-sm text-neutral-500">When {w.aSession} is booked, it will appear here.</p>
             {!instructor && (
               <Link
                 to="/book"
                 className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-300 bg-surface px-4 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
               >
-                Book the first demo
+                Book the first {w.session}
               </Link>
             )}
           </div>

@@ -167,7 +167,7 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Sign in to manage your organisation’s bookings, coaches and availability."
+      subtitle="Sign in to manage your organisation’s bookings, team and availability."
       footer={
         <div className="space-y-2">
           <p>

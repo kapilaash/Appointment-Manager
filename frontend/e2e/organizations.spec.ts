@@ -51,6 +51,7 @@ test('an organisation registers, waits for approval, opens its booking page, and
   await expect(founder.getByText('Available')).toBeVisible();
   await founder.getByLabel('Country').selectOption('IN');
   await founder.getByLabel('Time zone').selectOption('Asia/Kolkata');
+  await founder.getByRole('checkbox', { name: /I accept the terms of service/ }).check();
   await founder.getByRole('button', { name: 'Register organisation' }).click();
   await expect(founder.getByText('Waiting for approval')).toBeVisible();
   await expect(founder.getByRole('heading', { name: orgName })).toBeVisible();

@@ -19,8 +19,10 @@ import {
   type Appointment,
 } from './api';
 import { BookingAnswers } from '../fields/BookingAnswers';
+import { useWords } from '../organization/useWords';
 
 export function AppointmentsPage() {
+  const w = useWords();
   const navigate = useNavigate();
   const currentUser = useMeQuery();
   const canManageBookings = currentUser.data?.role === 'admin';
@@ -80,12 +82,12 @@ export function AppointmentsPage() {
     try {
       const result = await cancel({ id: cancelTarget.id, reason: cancelReason.trim() }).unwrap();
       if (isPendingReceipt(result))
-        notify('Cancellation request sent. The demo stays booked until an administrator approves it.');
+        notify(`Cancellation request sent. The ${w.session} stays booked until an administrator approves it.`);
       setCancelTarget(null);
       setCancelReason('');
     } catch (error) {
       setCancelError(
-        apiErrorDetail(error) ?? 'The demo could not be cancelled. Refresh the appointment list and try again.',
+        apiErrorDetail(error) ?? `The ${w.session} could not be cancelled. Refresh the list and try again.`,
       );
     }
   }
@@ -95,11 +97,11 @@ export function AppointmentsPage() {
     setCompleteError('');
     try {
       await complete(completeTarget.id).unwrap();
-      notify('Demo marked as completed.');
+      notify(`${w.Session} marked as completed.`);
       setCompleteTarget(null);
     } catch {
       setCompleteError(
-        'This demo could not be marked complete. It may still be in progress or may have been cancelled.',
+        `This ${w.session} could not be marked complete. It may still be in progress or may have been cancelled.`,
       );
     }
   }
@@ -115,7 +117,8 @@ export function AppointmentsPage() {
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-heading">Appointments</h2>
         <p className="mt-1 text-sm text-neutral-500">
-          Review classes, meeting links, and email delivery. Mark a confirmed demo complete after its scheduled end.
+          Review {w.sessions}, meeting links, and email delivery. Mark a confirmed {w.session} complete after its
+          scheduled end.
         </p>
       </div>
       <Card className="overflow-hidden">
@@ -126,7 +129,7 @@ export function AppointmentsPage() {
               aria-label="Search appointments"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search names, email, coach, or booking ID"
+              placeholder={`Search names, email, ${w.staff}, or booking ID`}
               className="w-full py-2 text-sm outline-none sm:w-64"
             />
             {search && (
@@ -190,7 +193,7 @@ export function AppointmentsPage() {
                   </span>
                   <div className="min-w-0">
                     <p className="font-medium text-neutral-900">
-                      {item.student?.name ?? 'Deleted student'}{' '}
+                      {item.student?.name ?? `Deleted ${w.client}`}{' '}
                       <span className="font-normal text-neutral-500">with</span> {item.instructor_name}
                     </p>
                     <p className="mt-1 text-sm text-neutral-500">
@@ -205,7 +208,7 @@ export function AppointmentsPage() {
                         className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-50 px-3 text-sm font-semibold text-accent-800 hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                       >
                         <ExternalLink size={15} />
-                        Join demo
+                        Join {w.session}
                       </a>
                     )}
                     <p className="mt-1 font-mono text-[10px] text-neutral-500">{item.id}</p>
@@ -329,15 +332,15 @@ export function AppointmentsPage() {
       </Card>
       <Dialog
         open={canChangeBookings && Boolean(cancelTarget)}
-        title={needsApproval ? 'Ask to cancel this demo class?' : 'Cancel this demo class?'}
+        title={needsApproval ? `Ask to cancel this ${w.session}?` : `Cancel this ${w.session}?`}
         description={
           cancelTarget
             ? needsApproval
-              ? `An administrator will review your request to cancel the class for ${cancelTarget.student?.name ?? 'Deleted student'}. The demo stays booked until it is approved, and the family is only told after approval.`
-              : `Cancel the class for ${cancelTarget.student?.name ?? 'Deleted student'} with ${cancelTarget.instructor_name}. The cancellation reason will be saved and included in the email update.`
+              ? `An administrator will review your request to cancel the ${w.session} for ${cancelTarget.student?.name ?? `Deleted ${w.client}`}. It stays booked until it is approved, and the ${w.client} is only told after approval.`
+              : `Cancel the ${w.session} for ${cancelTarget.student?.name ?? `Deleted ${w.client}`} with ${cancelTarget.instructor_name}. The cancellation reason will be saved and included in the email update.`
             : undefined
         }
-        confirmLabel={needsApproval ? 'Send for approval' : 'Cancel demo class'}
+        confirmLabel={needsApproval ? 'Send for approval' : `Cancel ${w.session}`}
         cancelLabel="Keep editing"
         destructive
         busy={cancelResult.isLoading}
@@ -366,10 +369,10 @@ export function AppointmentsPage() {
       </Dialog>
       <Dialog
         open={Boolean(completeTarget)}
-        title="Mark this demo as completed?"
+        title={`Mark this ${w.session} as completed?`}
         description={
           completeTarget
-            ? `Confirm that the demo for ${completeTarget.student?.name ?? 'Deleted student'} with ${completeTarget.instructor_name} took place. This changes its status to completed.`
+            ? `Confirm that the ${w.session} for ${completeTarget.student?.name ?? `Deleted ${w.client}`} with ${completeTarget.instructor_name} took place. This changes its status to completed.`
             : undefined
         }
         confirmLabel="Mark completed"

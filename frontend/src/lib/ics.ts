@@ -29,7 +29,7 @@ export function calendarFile({
   description: string;
   start: Date;
   end: Date;
-  /** Marked "tentative" while the academy hasn't confirmed it yet. */
+  /** Marked "tentative" until the organisation confirms it. */
   tentative: boolean;
 }) {
   const lines = [
@@ -63,26 +63,31 @@ export function downloadCalendarFile(filename: string, contents: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Download the demo class as a calendar file; tentative until the academy confirms it. */
+/** Download the booking as a calendar file; tentative until the organisation confirms it. */
 export function addToCalendar({
   reference,
   starts_at,
   ends_at,
   coachName,
   confirmed,
+  sessionName = 'Appointment',
+  staffName = 'Coach',
 }: {
   reference: string;
   starts_at: string;
   ends_at: string;
   coachName: string;
   confirmed: boolean;
+  /** The organisation's words, e.g. "Demo class" and "Coach". */
+  sessionName?: string;
+  staffName?: string;
 }) {
   downloadCalendarFile(
-    `chess-demo-${reference}.ics`,
+    `booking-${reference}.ics`,
     calendarFile({
       uid: reference,
-      title: confirmed ? 'Chess demo class' : 'Chess demo class (awaiting confirmation)',
-      description: `Coach: ${coachName}\nBooking reference: ${reference}\nBooked with ${PRODUCT_NAME}`,
+      title: confirmed ? sessionName : `${sessionName} (awaiting confirmation)`,
+      description: `${staffName}: ${coachName}\nBooking reference: ${reference}\nBooked with ${PRODUCT_NAME}`,
       start: new Date(starts_at),
       end: new Date(ends_at),
       tentative: !confirmed,

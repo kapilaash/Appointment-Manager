@@ -347,7 +347,7 @@ function OrganizationDetail({ id }: { id: string }) {
           />
         </label>
         <label className="text-neutral-700">
-          Extra coach seats
+          Extra staff seats
           <input
             type="number"
             min={0}
@@ -362,7 +362,7 @@ function OrganizationDetail({ id }: { id: string }) {
       </div>
       <p className="text-xs text-neutral-500">
         In use: {data.usage.admins}/{data.usage.admin_limit} admins, {data.usage.coaches}/{data.usage.coach_limit}{' '}
-        coaches.
+        staff.
       </p>
       {(data.status === 'suspended' || data.status === 'declined') && (
         <div className="border-t border-neutral-200 pt-4">
@@ -380,7 +380,7 @@ function OrganizationDetail({ id }: { id: string }) {
       <Dialog
         open={confirmDelete}
         title={`Delete ${data.name} permanently?`}
-        description="Every coach, client, booking and setting of this organisation is deleted. This can’t be undone. Download anything you need first."
+        description="Every staff member, client, booking and setting of this organisation is deleted. This can’t be undone. Download anything you need first."
         confirmLabel="Delete forever"
         destructive
         busy={removeResult.isLoading}

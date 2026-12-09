@@ -87,6 +87,9 @@ class Student(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMixin
     )
     timezone: Mapped[str] = mapped_column(String(80), nullable=False)
     country_code: Mapped[str | None] = mapped_column(String(2))
+    # When the client (or their parent/guardian) agreed to the privacy notice on the public
+    # booking page. Bookings made by staff don't set it.
+    privacy_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint("email is not null or phone is not null", name=conv("ck_students_contact")),
     )

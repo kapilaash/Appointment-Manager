@@ -6,9 +6,11 @@ import { apiErrorDetail } from '../../lib/apiError';
 import { useCoachSkillsQuery, useSaveCoachSkillsMutation, type Answers, type Skills } from './api';
 import { asCoachQuestion } from './fieldValues';
 import { QuestionInput } from './QuestionInput';
+import { useWords } from '../organization/useWords';
 
 /** A coach's skills: admins edit every field; coaches edit the ones the admin allows. */
 export function SkillsEditor({ coachId, self = false }: { coachId: string; self?: boolean }) {
+  const w = useWords();
   const skills = useCoachSkillsQuery(coachId);
   if (skills.isLoading) return <div className="h-32 animate-pulse rounded-xl bg-neutral-100" aria-busy="true" />;
   if (skills.isError || !skills.data)
@@ -22,7 +24,7 @@ export function SkillsEditor({ coachId, self = false }: { coachId: string; self?
       <p className="rounded-lg bg-neutral-50 p-4 text-sm text-neutral-600">
         {self
           ? 'Your organisation hasn’t set up any skills yet.'
-          : 'No coach fields yet. Add them under Fields & matching.'}
+          : `No ${w.staff} fields yet. Add them under Fields & matching.`}
       </p>
     );
   // Re-mount the form when saved data changes, so it starts from what the server has.

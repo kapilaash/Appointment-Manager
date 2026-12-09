@@ -76,7 +76,7 @@ test('coach requests wait for an admin, who can reject with a note or approve; b
     await expect(coach.getByText('Request sent. It appears below as awaiting approval.')).toBeVisible();
     await expect(coach.getByText('Awaiting approval', { exact: true })).toBeVisible();
 
-    await coach.getByRole('link', { name: 'Appointments' }).click();
+    await coach.getByRole('link', { name: 'Demo classes', exact: true }).click();
     const demo = coach.getByRole('article').filter({ hasText: studentName });
     await demo.getByRole('button', { name: 'Request cancellation' }).click();
     await coach.getByLabel('Reason for cancellation').fill('Family emergency on that day');
@@ -120,7 +120,7 @@ test('coach requests wait for an admin, who can reject with a note or approve; b
         .getByRole('article', { name: `Demo cancellation from ${coachName}` })
         .getByText('Approved', { exact: true }),
     ).toBeVisible();
-    await coach.getByRole('link', { name: 'Appointments' }).click();
+    await coach.getByRole('link', { name: 'Demo classes', exact: true }).click();
     // The coach's list may have been cached seconds ago; a reload shows the server's current state.
     await coach.reload();
     await expect(

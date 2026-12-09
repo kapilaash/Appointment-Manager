@@ -18,6 +18,7 @@ import {
   type Appointment,
   type AppointmentStatus,
 } from '../appointments/api';
+import { useWords } from '../organization/useWords';
 
 const views: { id: Extract<AppointmentStatus, 'requested' | 'declined' | 'expired'>; label: string }[] = [
   { id: 'requested', label: 'Waiting' },
@@ -26,9 +27,9 @@ const views: { id: Extract<AppointmentStatus, 'requested' | 'declined' | 'expire
 ];
 
 const FALLBACK_CONFIRM =
-  'Hello {client}, your chess demo class with {coach} on {date} at {time} is confirmed. Booking reference: {reference}.';
+  'Hello {client}, your booking with {coach} on {date} at {time} is confirmed. Booking reference: {reference}.';
 const FALLBACK_DECLINE =
-  "Hello {client}, sorry, we can't confirm your demo class on {date} at {time}. Would another time suit you? Booking reference: {reference}.";
+  "Hello {client}, sorry, we can't confirm your booking on {date} at {time}. Would another time suit you? Booking reference: {reference}.";
 
 function templateValues(item: Appointment): TemplateValues {
   const zone = item.student?.timezone || item.instructor_timezone;
@@ -52,6 +53,7 @@ function timeLeft(until: string | null | undefined, now: number) {
 
 /** Client booking requests: contact the client, then confirm or decline. */
 export function BookingRequestsPanel() {
+  const w = useWords();
   const [searchParams] = useSearchParams();
   const highlighted = searchParams.get('ref');
   const [view, setView] = useState<(typeof views)[number]['id']>(() => {
@@ -98,7 +100,7 @@ export function BookingRequestsPanel() {
     setError('');
     try {
       await confirm(item.id).unwrap();
-      notify(`Confirmed ${item.reference}. The coach has been notified.`);
+      notify(`Confirmed ${item.reference}. The ${w.staff} has been notified.`);
     } catch (failure) {
       setError(apiErrorDetail(failure) ?? 'The request could not be confirmed. Refresh and try again.');
     }
@@ -164,11 +166,11 @@ export function BookingRequestsPanel() {
         <Card className="grid place-items-center gap-2 p-12 text-center">
           <Inbox size={28} className="text-neutral-300" aria-hidden="true" />
           <p className="font-medium text-neutral-700">
-            {view === 'requested' ? 'No client requests waiting' : 'Nothing here yet'}
+            {view === 'requested' ? `No ${w.client} requests waiting` : 'Nothing here yet'}
           </p>
           {view === 'requested' && (
             <p className="max-w-sm text-sm text-neutral-500">
-              When a client books on the public page, the request appears here and every admin is notified.
+              When {w.aClient} books on your booking page, the request appears here and every admin is notified.
             </p>
           )}
         </Card>
@@ -191,9 +193,9 @@ export function BookingRequestsPanel() {
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">
-                        Demo request · <span className="font-mono">{item.reference}</span>
+                        {w.Session} request · <span className="font-mono">{item.reference}</span>
                       </p>
-                      <h3 className="mt-1 font-semibold text-heading">{student?.name ?? 'Deleted student'}</h3>
+                      <h3 className="mt-1 font-semibold text-heading">{student?.name ?? `Deleted ${w.client}`}</h3>
                       {student?.parent_name && (
                         <p className="text-sm text-neutral-600">Parent / guardian: {student.parent_name}</p>
                       )}
@@ -208,11 +210,11 @@ export function BookingRequestsPanel() {
 
                   <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <div>
-                      <dt className="text-xs text-neutral-500">Coach</dt>
+                      <dt className="text-xs text-neutral-500">{w.Staff}</dt>
                       <dd className="font-medium text-neutral-800">{item.instructor_name}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-neutral-500">Coach’s time</dt>
+                      <dt className="text-xs text-neutral-500">{w.Staff}’s time</dt>
                       <dd className="font-medium text-neutral-800">
                         {formatInTimeZone(new Date(item.starts_at), item.instructor_timezone, 'EEE d MMM, h:mm a zzz')}
                       </dd>
@@ -227,7 +229,7 @@ export function BookingRequestsPanel() {
                     </div>
                     {clientZone !== item.instructor_timezone && (
                       <div>
-                        <dt className="text-xs text-neutral-500">Client’s time</dt>
+                        <dt className="text-xs text-neutral-500">{w.Client}’s time</dt>
                         <dd className="font-medium text-neutral-800">
                           {formatInTimeZone(new Date(item.starts_at), clientZone, 'EEE d MMM, h:mm a zzz')}
                         </dd>
@@ -322,7 +324,7 @@ export function BookingRequestsPanel() {
         title="Decline this request?"
         description={
           declineTarget
-            ? `The time is released for other bookings. If ${declineTarget.student?.name ?? 'the client'} follows the booking, they see the reason on their status page.`
+            ? `The time is released for other bookings. If ${declineTarget.student?.name ?? `the ${w.client}`} follows the booking, they see the reason on their status page.`
             : undefined
         }
         confirmLabel="Decline request"
@@ -333,13 +335,13 @@ export function BookingRequestsPanel() {
         onConfirm={() => void confirmDecline()}
       >
         <label className="block text-sm font-medium text-neutral-700">
-          Reason for the client (optional)
+          Reason for the {w.client} (optional)
           <textarea
             autoFocus
             maxLength={1000}
             value={declineReason}
             onChange={(event) => setDeclineReason(event.target.value)}
-            placeholder="For example, the coach is away that week. Please choose another day."
+            placeholder={`For example, the ${w.staff} is away that week. Please choose another day.`}
             className="mt-2 block min-h-24 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm"
           />
         </label>

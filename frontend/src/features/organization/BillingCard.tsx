@@ -15,6 +15,7 @@ import {
   type Plan,
 } from './api';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { useWords } from '../organization/useWords';
 
 type RazorpayResponse = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RazorpayCheckout = { open: () => void; on: (event: string, handler: () => void) => void };
@@ -42,6 +43,7 @@ function loadCheckout(): Promise<void> {
 const PAID = new Set(['authenticated', 'active', 'cancelling']);
 
 export function BillingCard({ organization }: { organization: OrganizationDetails }) {
+  const w = useWords();
   const billing = useBillingQuery();
   const [start, startResult] = useStartSubscriptionMutation();
   const [verify] = useVerifyPaymentMutation();
@@ -102,7 +104,7 @@ export function BillingCard({ organization }: { organization: OrganizationDetail
           <p className="mt-1 text-sm text-neutral-500">
             You’re on <strong>{organization.plan.name}</strong> ({formatPrice(organization.plan)}):{' '}
             {organization.plan.max_admins} admin{organization.plan.max_admins === 1 ? '' : 's'} and{' '}
-            {organization.plan.max_coaches} coaches.
+            {organization.plan.max_coaches} {w.staffs}.
           </p>
         </div>
         <CreditCard size={20} className="shrink-0 text-neutral-400" aria-hidden="true" />
@@ -132,7 +134,7 @@ export function BillingCard({ organization }: { organization: OrganizationDetail
               <p className="font-semibold text-heading">{plan.name}</p>
               <p className="text-sm text-accent-800">{formatPrice(plan)}</p>
               <p className="mt-1 text-sm text-neutral-600">
-                Up to {plan.max_admins} admins and {plan.max_coaches} coaches.
+                Up to {plan.max_admins} admins and {plan.max_coaches} {w.staffs}.
               </p>
               <Button
                 className="mt-3 w-full"

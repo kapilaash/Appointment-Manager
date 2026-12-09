@@ -7,8 +7,10 @@ import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { NotificationSettings } from '../notifications/NotificationSettings';
 import { SkillsEditor } from '../fields/SkillsEditor';
 import { SecuritySettings } from './SecuritySettings';
+import { useWords } from '../organization/useWords';
 
 export function ProfilePage() {
+  const w = useWords();
   const profile = useGetProfileQuery();
   const [update, result] = useUpdateProfileMutation();
   const [fullName, setFullName] = useState('');
@@ -52,7 +54,7 @@ export function ProfilePage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <header>
         <h2 className="text-2xl font-semibold text-heading">My profile</h2>
-        <p className="mt-1 text-sm text-neutral-600">Manage your coach name and local time zone.</p>
+        <p className="mt-1 text-sm text-neutral-600">Manage your name and local time zone.</p>
       </header>
       <Card className="p-6">
         {profile.isLoading ? (
@@ -96,7 +98,7 @@ export function ProfilePage() {
                   onCountryCodeChange={setCountryCode}
                   onTimezoneChange={setTimezone}
                   countryLabel="Country where you live"
-                  timezoneLabel="Coach time zone"
+                  timezoneLabel="Your time zone"
                 />
                 <span className="block text-xs font-normal text-neutral-500">
                   Availability hours are interpreted in this time zone.
@@ -112,7 +114,8 @@ export function ProfilePage() {
                     className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2.5"
                   />
                   <span className="mt-1 block text-xs font-normal text-neutral-500">
-                    This link is added to demos booked with you. You can still use a one-time link for a specific demo.
+                    This link is added to {w.sessions} booked with you. You can still use a one-time link for a specific{' '}
+                    {w.session}.
                   </span>
                 </label>
               </>
@@ -137,7 +140,7 @@ export function ProfilePage() {
         <Card className="p-6">
           <h3 className="text-lg font-semibold text-heading">My skills</h3>
           <p className="mb-5 mt-1 text-sm text-neutral-600">
-            Clients are only offered coaches whose skills suit them, so keep these up to date.
+            {w.Clients} are only offered {w.staffs} whose skills suit them, so keep these up to date.
           </p>
           <SkillsEditor coachId={profile.data.instructor_id} self />
         </Card>

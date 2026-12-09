@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   CalendarPlus,
   CheckCircle2,
@@ -13,14 +13,17 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { addToCalendar } from '../../lib/ics';
-import { rememberBooking } from '../../lib/savedBookings';
+import { forgetBooking, rememberBooking } from '../../lib/savedBookings';
 import { whatsappLink } from '../../lib/whatsapp';
 import { useBookingStatusQuery, type AppointmentStatus } from './api';
+import { LegalLinks } from '../legal/TermsCheckbox';
+import { EraseMyDetails } from './EraseMyDetails';
 import { FollowBooking } from './FollowBooking';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { wordsFrom } from '../organization/terms';
 
 const STATUS_VIEW: Record<AppointmentStatus, { label: string; tone: string; icon: typeof Clock3 }> = {
-  requested: { label: 'Waiting for the academy to confirm', tone: 'bg-warning-100 text-warning-900', icon: Hourglass },
+  requested: { label: 'Waiting for confirmation', tone: 'bg-warning-100 text-warning-900', icon: Hourglass },
   confirmed: { label: 'Confirmed', tone: 'bg-success-100 text-success-800', icon: CheckCircle2 },
   completed: { label: 'Completed', tone: 'bg-success-100 text-success-800', icon: CheckCircle2 },
   declined: { label: 'Not confirmed', tone: 'bg-neutral-100 text-neutral-700', icon: XCircle },
@@ -41,13 +44,16 @@ function onHashChange(listener: () => void) {
 export function BookingStatusPage() {
   // Opening another status link in the same tab only changes the #fragment, so follow it.
   const token = useSyncExternalStore(onHashChange, tokenFromHash, () => '');
+  const [erased, setErased] = useState(false);
   const status = useBookingStatusQuery(token, {
-    skip: token.length < 20,
+    skip: token.length < 20 || erased,
     pollingInterval: 60_000,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
   });
   const booking = status.data;
+  const w = wordsFrom(booking?.terms);
+  const organization = booking?.organization_name || 'the organisation';
 
   // Remember the link on this device so it can be found again (e.g. from the installed app).
   useEffect(() => {
@@ -74,22 +80,30 @@ export function BookingStatusPage() {
             <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">
               {booking?.organization_name || PRODUCT_NAME}
             </p>
-            <h1 className="text-lg font-semibold text-heading">Your demo class</h1>
+            <h1 className="text-lg font-semibold text-heading">Your {w.session}</h1>
           </div>
         </header>
 
-        {token.length < 20 || status.isError ? (
+        {erased ? (
+          <Card className="p-6 text-center sm:p-8">
+            <CheckCircle2 size={28} className="mx-auto text-success-600" aria-hidden="true" />
+            <h2 className="mt-3 text-lg font-semibold text-heading">Your details have been deleted</h2>
+            <p className="mt-2 text-sm leading-6 text-neutral-600">
+              {organization} no longer has your name, contact details or answers for this booking.
+            </p>
+          </Card>
+        ) : token.length < 20 || status.isError ? (
           <Card className="p-6 text-center sm:p-8">
             <h2 className="text-lg font-semibold text-heading">This link isn’t working</h2>
             <p className="mt-2 text-sm leading-6 text-neutral-600">
-              It may be incomplete or expired. Check that you copied the whole link, or contact the academy with your
-              booking reference.
+              It may be incomplete or expired. Check that you copied the whole link, or contact the organisation with
+              your booking reference.
             </p>
             <Link
               to="/book-demo"
               className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent"
             >
-              Book a demo class
+              Book again
             </Link>
           </Card>
         ) : !booking || !view ? (
@@ -120,7 +134,7 @@ export function BookingStatusPage() {
               {booking.next_steps}
               {booking.reason ? (
                 <span className="mt-1 block">
-                  <span className="font-medium">Note from the academy:</span> {booking.reason}
+                  <span className="font-medium">Note from {organization}:</span> {booking.reason}
                 </span>
               ) : null}
             </p>
@@ -142,6 +156,8 @@ export function BookingStatusPage() {
                   variant="secondary"
                   onClick={() =>
                     addToCalendar({
+                      sessionName: w.Session,
+                      staffName: w.Staff,
                       reference: booking.reference,
                       starts_at: booking.starts_at,
                       ends_at: booking.ends_at,
@@ -158,14 +174,14 @@ export function BookingStatusPage() {
                 <a
                   href={whatsappLink(
                     booking.academy_contact_phone,
-                    `Hello, I'm asking about my demo class. Reference: ${booking.reference}`,
+                    `Hello, I'm asking about my ${w.session}. Reference: ${booking.reference}`,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-success-800 ring-1 ring-inset ring-success-200 hover:bg-success-50"
                 >
                   <MessageCircle size={16} aria-hidden="true" />
-                  WhatsApp the academy
+                  WhatsApp {organization}
                 </a>
               )}
               {(booking.status === 'declined' || booking.status === 'expired') && (
@@ -183,11 +199,20 @@ export function BookingStatusPage() {
                 <FollowBooking token={token} publicKey={booking.push_public_key} />
               </div>
             )}
+            <EraseMyDetails
+              token={token}
+              organization={organization}
+              onErased={() => {
+                forgetBooking(booking.reference);
+                setErased(true);
+              }}
+            />
           </Card>
         )}
         <p className="mx-auto mt-8 max-w-md text-center text-xs leading-5 text-neutral-500">
-          Keep this link private: anyone with it can see this booking. It stops working 30 days after the class.
+          Keep this link private: anyone with it can see this booking. It stops working 30 days after the {w.session}.
         </p>
+        <LegalLinks className="mt-3" />
       </div>
     </main>
   );

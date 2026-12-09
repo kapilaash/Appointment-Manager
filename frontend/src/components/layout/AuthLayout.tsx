@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Crown } from 'lucide-react';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { LegalLinks } from '../../features/legal/TermsCheckbox';
 
 /** Shared frame for sign-in, registration, forgot-password and reset-password screens. */
 export function AuthLayout({
@@ -39,6 +40,7 @@ export function AuthLayout({
         </header>
         {children}
         {footer && <div className="mt-6 text-center text-sm text-neutral-600">{footer}</div>}
+        <LegalLinks className="mt-6" />
       </section>
     </main>
   );

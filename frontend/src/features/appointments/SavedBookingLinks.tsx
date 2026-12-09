@@ -7,8 +7,8 @@ export function SavedBookingLinks() {
   const [bookings] = useState(savedBookings);
   if (bookings.length === 0) return null;
   return (
-    <section aria-label="Your demo bookings" className="mt-7 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-      <p className="text-sm font-semibold text-neutral-800">Booked a demo class?</p>
+    <section aria-label="Your bookings" className="mt-7 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+      <p className="text-sm font-semibold text-neutral-800">Made a booking?</p>
       <ul className="mt-2 space-y-1">
         {bookings.map((booking) => (
           <li key={booking.reference}>

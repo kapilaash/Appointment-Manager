@@ -205,6 +205,7 @@ async def test_public_booking_cannot_use_another_organisations_coach(orgs, clien
             "instructor_id": str(b.coach.id),
             "starts_at": starts.isoformat(),
             "duration_minutes": 60,
+            "privacy_consent": True,
             "student": {
                 "name": "X",
                 "phone": "+442079460111",

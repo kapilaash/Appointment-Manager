@@ -10,6 +10,7 @@ import { Card } from '../../components/ui/Card';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { useNow } from '../../lib/useNow';
+import { useWords } from '../organization/useWords';
 
 type Span = { start: string; end: string };
 type CoachDay = {
@@ -43,6 +44,7 @@ function hoursBetween(spans: Span[]) {
  * (usually the client's), so a client's preferred time can be matched in one glance.
  */
 export function TeamAvailabilityPage() {
+  const w = useWords();
   const [day, setDay] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [timezone, setTimezone] = useState(deviceZone);
   const [countryCode, setCountryCode] = useState(() => getCountryCode(deviceZone) ?? '');
@@ -72,8 +74,8 @@ export function TeamAvailabilityPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-heading">Team availability</h2>
           <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-            Every coach&apos;s free and booked time for one day, shown in the time zone you choose. Pick the
-            client&apos;s time zone to match their preferred time, then select a free block to book it.
+            Every {w.staff}&apos;s free and booked time for one day, shown in the time zone you choose. Pick the
+            {w.client}&apos;s time zone to match their preferred time, then select a free block to book it.
           </p>
         </div>
       </header>
@@ -104,7 +106,7 @@ export function TeamAvailabilityPage() {
             onCountryCodeChange={setCountryCode}
             onTimezoneChange={setTimezone}
             countryLabel="Show times for country"
-            timezoneLabel="Time zone (e.g. the client's)"
+            timezoneLabel={`Time zone (e.g. the ${w.client}'s)`}
           />
           {timezone !== deviceZone && (
             <button
@@ -155,7 +157,7 @@ export function TeamAvailabilityPage() {
         ) : !data?.coaches.length ? (
           <div className="grid place-items-center gap-2 p-12 text-center">
             <Users size={28} className="text-neutral-300" aria-hidden="true" />
-            <p className="font-medium text-neutral-700">No coaches are open for booking</p>
+            <p className="font-medium text-neutral-700">No {w.staffs} are open for booking</p>
           </div>
         ) : (
           scale && (
@@ -163,7 +165,7 @@ export function TeamAvailabilityPage() {
               <div className="overflow-x-auto">
                 <div className="min-w-[760px]">
                   <div className="grid grid-cols-[13rem_1fr] border-b border-neutral-100 px-5 py-2 text-[11px] font-medium text-neutral-500 sm:px-6">
-                    <span>Coach</span>
+                    <span>{w.Staff}</span>
                     <div className="relative h-4">
                       {scale.ticks.map((tick) => (
                         <span
@@ -229,7 +231,7 @@ export function TeamAvailabilityPage() {
                                 key={span.start}
                                 to={`/book?coach=${coach.id}&date=${coachDate}`}
                                 title={`${label}. Select to book.`}
-                                aria-label={`${label}. Book a demo.`}
+                                aria-label={`${label}. Book ${w.aSession}.`}
                                 className="absolute inset-y-1 rounded-md bg-success-100 ring-1 ring-inset ring-success-600/40 transition hover:bg-success-200 hover:ring-success-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600"
                                 style={{
                                   left: `${scale.position(span.start)}%`,
@@ -243,7 +245,7 @@ export function TeamAvailabilityPage() {
                               key={item.id}
                               to={`/calendar?appointment=${item.id}`}
                               title={`${item.student_name}: ${time(item.start)} – ${time(item.end)}`}
-                              aria-label={`Booked demo with ${item.student_name}, ${time(item.start)} to ${time(item.end)}`}
+                              aria-label={`Booked ${w.session} with ${item.student_name}, ${time(item.start)} to ${time(item.end)}`}
                               className="absolute inset-y-1 flex items-center overflow-hidden rounded-md bg-accent px-1.5 text-[10px] font-semibold text-on-accent shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600"
                               style={{
                                 left: `${scale.position(item.start)}%`,

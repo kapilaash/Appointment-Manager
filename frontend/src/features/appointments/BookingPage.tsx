@@ -52,9 +52,11 @@ import {
   type PublicBookingReceipt,
 } from './api';
 import { RequestSent } from './RequestSent';
+import { wordsFrom } from '../organization/terms';
+import { useWords } from '../organization/useWords';
 
 const baseSchema = z.object({
-  name: z.string().trim().min(1, 'Student name is required').max(160),
+  name: z.string().trim().min(1, 'Enter a name').max(160),
   parent_name: z.string().max(160).optional(),
   email: z.union([z.literal(''), z.email({ error: 'Enter a valid email address' })]).optional(),
   phone: z.string().max(40).optional(),
@@ -63,6 +65,7 @@ const baseSchema = z.object({
   timezone: z.string().min(1, 'Choose a time zone'),
   notes: z.string().max(4000).optional(),
   website: z.string().max(200).optional(),
+  privacy_consent: z.boolean().optional(),
   meeting_url: z
     .union([
       z.literal(''),
@@ -84,6 +87,13 @@ function schemaFor(publicMode: boolean) {
       context.addIssue({ code: 'custom', path: ['phone'], message: "This phone number doesn't look right" });
     }
     if (publicMode && !phone) context.addIssue({ code: 'custom', path: ['phone'], message: phoneHint });
+    if (publicMode && !values.privacy_consent) {
+      context.addIssue({
+        code: 'custom',
+        path: ['privacy_consent'],
+        message: 'Please agree to the privacy policy to send your request.',
+      });
+    }
     if (!publicMode && !phone && !values.email) {
       context.addIssue({ code: 'custom', path: ['phone'], message: 'Add a phone number or an email address' });
     }
@@ -141,6 +151,11 @@ export function BookingPage({
   const [slot, setSlot] = useState('');
   const settings = useSettingsQuery(undefined, { skip: publicMode });
   const publicSettings = usePublicBookingSettingsQuery(organizationSlug, { skip: !publicMode });
+  const staffWords = useWords();
+  // The organisation's own words (Coach / Student / Demo class, or Doctor / Patient / ...).
+  const w = publicMode ? wordsFrom(publicSettings.data?.organization.terms) : staffWords;
+  const organizationName = publicSettings.data?.organization.name ?? 'the organisation';
+  const stepLabels = [`${w.Staff} & time`, `${w.Client} details`, 'Review'];
   // The academy default applies until the admin picks another length.
   const [chosenDuration, setChosenDuration] = useState<number | null>(null);
   const duration =
@@ -187,6 +202,7 @@ export function BookingPage({
       phone: '',
       notes: '',
       website: '',
+      privacy_consent: false,
       meeting_url: '',
     },
   });
@@ -201,6 +217,8 @@ export function BookingPage({
     if (!coachId || !slot) return;
     const given = answeredOnly(answers);
     const { notes, meeting_url, website, email, phone, ...rest } = values;
+    // Consent is sent separately, not as part of the client's details.
+    delete rest.privacy_consent;
     const student = {
       ...rest,
       ...(email ? { email } : {}),
@@ -215,6 +233,7 @@ export function BookingPage({
             student,
             notes,
             website: website ?? '',
+            privacy_consent: true,
             answers: given,
             idempotencyKey: idempotencyKey.current,
             organization: organizationSlug,
@@ -271,8 +290,10 @@ export function BookingPage({
       <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm font-medium text-accent-700">{publicMode ? 'Client booking' : 'New appointment'}</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">Schedule a demo class</h2>
-          <p className="mt-1 text-sm text-neutral-500">Choose a coach and time, then add the student details.</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">Book {w.aSession}</h2>
+          <p className="mt-1 text-sm text-neutral-500">
+            Choose {w.aStaff} and a time, then add the {w.client}’s details.
+          </p>
         </div>
         {step < 4 && (
           <Button
@@ -295,7 +316,7 @@ export function BookingPage({
           role="alert"
           className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800"
         >
-          <p>Coach availability could not be loaded. Please try again.</p>
+          <p>Availability could not be loaded. Please try again.</p>
           <Button variant="secondary" onClick={() => void publicInstructors.refetch()}>
             Retry
           </Button>
@@ -305,14 +326,13 @@ export function BookingPage({
         <>
           <div
             role="group"
-            aria-label={`Step ${step} of 3: ${['Instructor & time', 'Student details', 'Review'][step - 1]}`}
+            aria-label={`Step ${step} of 3: ${stepLabels[step - 1]}`}
             className="mb-3 rounded-lg bg-accent-50 px-3 py-2 text-sm font-medium text-accent-800 sm:hidden"
           >
-            Step {step} of 3 <span aria-hidden="true">·</span>{' '}
-            {['Instructor & time', 'Student details', 'Review'][step - 1]}
+            Step {step} of 3 <span aria-hidden="true">·</span> {stepLabels[step - 1]}
           </div>
           <div role="group" aria-label="Booking progress" className="mb-7 hidden items-center gap-3 sm:flex">
-            {['Instructor & time', 'Student details', 'Review'].map((label, index) => (
+            {stepLabels.map((label, index) => (
               <div key={label} className="flex flex-1 items-center gap-2">
                 <span
                   className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${step >= index + 1 ? 'bg-accent text-on-accent' : 'bg-neutral-200 text-neutral-600'}`}
@@ -334,14 +354,14 @@ export function BookingPage({
             {questions.length > 0 && (
               <section aria-labelledby="booking-questions" className="mb-7 border-b border-neutral-100 pb-7">
                 <h3 id="booking-questions" className="font-semibold text-neutral-900">
-                  About the student
+                  About the {w.client}
                 </h3>
                 <p className="mt-1 text-sm text-neutral-500">
                   {hasMatching
                     ? publicMode
-                      ? 'Your answers show the coaches who suit you.'
-                      : 'Coaches are checked against these answers.'
-                    : 'This helps the coach prepare.'}
+                      ? `Your answers show the ${w.staffs} who suit you.`
+                      : `${w.Staffs} are checked against these answers.`
+                    : `This helps the ${w.staff} prepare.`}
                 </p>
                 <div className="mt-4 space-y-4">
                   {questions.map((question) => (
@@ -358,9 +378,9 @@ export function BookingPage({
                 </div>
               </section>
             )}
-            <h3 className="font-semibold text-neutral-900">1. Choose an instructor</h3>
+            <h3 className="font-semibold text-neutral-900">1. Choose {w.aStaff}</h3>
             <label className="mt-5 block text-sm font-medium text-neutral-700">
-              Available coaches
+              Available {w.staffs}
               <select
                 value={coachId}
                 onChange={(event) => {
@@ -378,7 +398,7 @@ export function BookingPage({
                 }}
                 className="mt-2 w-full rounded-lg border border-neutral-300 bg-surface px-3 py-3 outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-100"
               >
-                <option value="">Select a coach</option>
+                <option value="">Select {w.aStaff}</option>
                 {availableInstructors.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.display_name}
@@ -389,7 +409,7 @@ export function BookingPage({
             </label>
             {publicMode && hasMatching && publicMatches.data?.length === 0 && (
               <p role="status" className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-900">
-                No coach is available for these answers yet. Contact the academy
+                Nobody is available for these answers yet. Contact {organizationName}
                 {publicSettings.data?.academy_contact_phone
                   ? ` on ${publicSettings.data.academy_contact_phone}`
                   : ''}{' '}
@@ -421,7 +441,7 @@ export function BookingPage({
                     maxLength={500}
                     value={overrideReason}
                     onChange={(event) => setOverrideReason(event.target.value)}
-                    placeholder="e.g. The coach already knows this student"
+                    placeholder={`e.g. The ${w.staff} already knows this ${w.client}`}
                     className="mt-1.5 block w-full rounded-lg border border-neutral-300 bg-surface px-3 py-2 text-sm"
                   />
                 </label>
@@ -429,7 +449,7 @@ export function BookingPage({
               </div>
             )}
             <label className="mt-4 block text-sm font-medium text-neutral-700">
-              Demo duration
+              Duration
               <select
                 value={duration}
                 onChange={(event) => {
@@ -456,7 +476,7 @@ export function BookingPage({
                 {!publicMode && (
                   <div className="mt-4">
                     <Field
-                      label="Meeting link for this demo (optional)"
+                      label={`Meeting link for this ${w.session} (optional)`}
                       error={form.formState.errors.meeting_url?.message}
                     >
                       <input
@@ -468,8 +488,8 @@ export function BookingPage({
                     </Field>
                     <p className="mt-1 text-xs text-neutral-500">
                       {'meeting_url' in instructor && instructor.meeting_url
-                        ? 'Pre-filled from this coach. Change it for this demo or clear it to omit the link.'
-                        : 'No default link is set for this coach. Add a link for this demo, or leave it blank.'}
+                        ? `Pre-filled from this ${w.staff}. Change it for this ${w.session} or clear it to leave it out.`
+                        : `No default link is set for this ${w.staff}. Add one for this ${w.session}, or leave it blank.`}
                     </p>
                   </div>
                 )}
@@ -502,7 +522,7 @@ export function BookingPage({
               <div>
                 <h3 className="font-semibold text-neutral-900">3. Pick a time</h3>
                 <p className="mt-1 text-sm text-neutral-500">
-                  {format(date, 'EEEE, MMMM d')} · {duration} minute demo
+                  {format(date, 'EEEE, MMMM d')} · {duration} minutes
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
                   Availability refreshes every 15 seconds while this page is open.
@@ -513,7 +533,7 @@ export function BookingPage({
               </span>
             </div>
             {!coachId ? (
-              <EmptySlots>Select an instructor to see available times.</EmptySlots>
+              <EmptySlots>{`Select ${w.aStaff} to see available times.`}</EmptySlots>
             ) : slotQuery.isFetching ? (
               <div aria-label="Loading available times" className="mt-7 grid grid-cols-3 gap-2">
                 {Array.from({ length: 9 }, (_, i) => (
@@ -580,7 +600,7 @@ export function BookingPage({
               </p>
             </div>
           </div>
-          <h3 className="mt-7 text-lg font-semibold text-neutral-900">Student and parent details</h3>
+          <h3 className="mt-7 text-lg font-semibold text-neutral-900">{w.Client} details</h3>
           <form
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
@@ -596,7 +616,7 @@ export function BookingPage({
                 </label>
               </div>
             )}
-            <Field label="Student name" error={form.formState.errors.name?.message}>
+            <Field label={`${w.Client} name`} error={form.formState.errors.name?.message}>
               <input {...form.register('name')} autoComplete="name" />
             </Field>
             <Field label="Parent / guardian name (optional)" error={form.formState.errors.parent_name?.message}>
@@ -606,7 +626,7 @@ export function BookingPage({
               <Field
                 label={publicMode ? 'Phone number' : 'Phone'}
                 error={form.formState.errors.phone?.message}
-                hint={publicMode ? 'The academy will confirm your demo on this number.' : undefined}
+                hint={publicMode ? `${organizationName} will confirm your ${w.session} on this number.` : undefined}
               >
                 <input {...form.register('phone')} type="tel" autoComplete="tel" inputMode="tel" />
               </Field>
@@ -638,8 +658,8 @@ export function BookingPage({
                   form.setValue('timezone', '', { shouldValidate: true });
                 }}
                 onTimezoneChange={(value) => form.setValue('timezone', value, { shouldValidate: true })}
-                countryLabel="Student's country"
-                timezoneLabel="Student time zone"
+                countryLabel={`${w.Client}'s country`}
+                timezoneLabel={`${w.Client} time zone`}
               />
               {(form.formState.errors.country_code?.message || form.formState.errors.timezone?.message) && (
                 <p role="alert" className="mt-1 text-xs text-danger-600">
@@ -647,14 +667,44 @@ export function BookingPage({
                 </p>
               )}
             </div>
-            <Field label="Notes for instructor (optional)" error={form.formState.errors.notes?.message}>
+            <Field label={`Notes for the ${w.staff} (optional)`} error={form.formState.errors.notes?.message}>
               <input {...form.register('notes')} />
             </Field>
             <div className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-600">
               {watchedMeetingUrl
                 ? 'The meeting link will appear in the booking details and email notifications.'
-                : 'No meeting link is attached. The academy can coordinate meeting details separately.'}
+                : 'No meeting link is attached. Meeting details can be arranged separately.'}
             </div>
+            {publicMode && (
+              <div className="sm:col-span-2">
+                <label className="flex items-start gap-2.5 text-sm leading-6 text-neutral-700">
+                  <input
+                    type="checkbox"
+                    {...form.register('privacy_consent')}
+                    aria-invalid={form.formState.errors.privacy_consent ? true : undefined}
+                    className="mt-1 h-4 w-4 shrink-0 accent-accent-600"
+                  />
+                  <span>
+                    I agree that {organizationName} may use these details to arrange this {w.session}, as described in
+                    the{' '}
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-accent-700 underline underline-offset-2"
+                    >
+                      privacy policy
+                    </a>
+                    . If the {w.client} is under 18, I am their parent or guardian.
+                  </span>
+                </label>
+                {form.formState.errors.privacy_consent?.message && (
+                  <p role="alert" className="mt-1 text-xs text-danger-600">
+                    {form.formState.errors.privacy_consent.message}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="flex justify-end border-t border-neutral-100 pt-4 sm:col-span-2">
               <Button type="submit" className="w-full sm:w-auto">
                 Review booking <ChevronRight size={16} />
@@ -665,11 +715,11 @@ export function BookingPage({
       )}
       {step === 3 && (
         <Card className="mx-auto max-w-2xl p-5 sm:p-8">
-          <h3 className="text-lg font-semibold text-neutral-900">Review your demo class</h3>
+          <h3 className="text-lg font-semibold text-neutral-900">Review your {w.session}</h3>
           <p className="mt-1 text-sm text-neutral-500">Check the details before confirming.</p>
           <div className="mt-5 divide-y divide-neutral-100 rounded-xl border border-neutral-200">
             {[
-              ['Student', form.getValues('name')],
+              [w.Client, form.getValues('name')],
               [
                 'Contact',
                 [
@@ -681,7 +731,7 @@ export function BookingPage({
                   .filter(Boolean)
                   .join(' · '),
               ],
-              ['Instructor', instructor?.display_name ?? ''],
+              [w.Staff, instructor?.display_name ?? ''],
               [
                 'Date and time',
                 new Date(slot).toLocaleString([], {
@@ -694,7 +744,7 @@ export function BookingPage({
               ...(form.getValues('timezone') && form.getValues('timezone') !== instructor?.timezone
                 ? [
                     [
-                      "Student's local time",
+                      `${w.Client}'s local time`,
                       new Date(slot).toLocaleString([], {
                         dateStyle: 'full',
                         timeStyle: 'short',
@@ -730,7 +780,7 @@ export function BookingPage({
           </div>
           {publicMode && (
             <p className="mt-4 rounded-lg bg-accent-50 p-3 text-sm leading-6 text-accent-900">
-              This sends a request. The academy confirms it by WhatsApp or phone, usually within{' '}
+              This sends a request. {organizationName} confirms it by WhatsApp or phone, usually within{' '}
               {publicSettings.data?.request_hold_hours ?? 24} hours. Your time is held for you until then.
             </p>
           )}
@@ -748,7 +798,7 @@ export function BookingPage({
                   : 'Booking…'
                 : publicMode
                   ? 'Send booking request'
-                  : 'Confirm demo class'}
+                  : `Confirm ${w.session}`}
             </Button>
           </div>
         </Card>
@@ -756,7 +806,9 @@ export function BookingPage({
       {step === 4 && created && 'status_token' in created && (
         <RequestSent
           receipt={created}
-          coachName={instructor?.display_name ?? 'your coach'}
+          coachName={instructor?.display_name ?? `your ${w.staff}`}
+          organizationName={organizationName}
+          words={w}
           clientTimezone={form.getValues('timezone') || browserZone}
           contactPhone={publicSettings.data?.academy_contact_phone ?? null}
           publicKey={publicSettings.data?.push_public_key ?? null}
@@ -768,12 +820,12 @@ export function BookingPage({
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-success-100 text-success-700">
             <Check size={25} />
           </span>
-          <h3 className="mt-5 text-xl font-semibold text-neutral-900">Demo class booked</h3>
+          <h3 className="mt-5 text-xl font-semibold text-neutral-900">{w.Session} booked</h3>
           <p className="mt-2 text-sm leading-6 text-neutral-500">
-            Booking notifications have been queued for the coach and client contact.{' '}
+            Notifications are on their way to the {w.staff} and the {w.client}.{' '}
             {created.meeting_url
               ? 'The meeting link is included in the booking details and notifications.'
-              : 'The academy can coordinate meeting details separately.'}{' '}
+              : 'Meeting details can be arranged separately.'}{' '}
             Reference: <span className="font-mono text-neutral-700">{created.reference}</span>
           </p>
           {created.meeting_url && (
@@ -792,7 +844,7 @@ export function BookingPage({
             className="mt-6 w-full sm:w-auto"
             onClick={() => (publicMode ? startAnotherBooking() : navigate('/calendar'))}
           >
-            {publicMode ? 'Book another demo' : 'View calendar'}
+            {publicMode ? `Book another ${w.session}` : 'View calendar'}
           </Button>
         </Card>
       )}

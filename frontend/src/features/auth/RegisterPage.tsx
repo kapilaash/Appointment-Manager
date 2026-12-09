@@ -20,6 +20,7 @@ import {
   useVerifyEmailCodeMutation,
 } from './api';
 import { GoogleButton } from './GoogleButton';
+import { TermsCheckbox } from '../legal/TermsCheckbox';
 
 const inputClass =
   'mt-2 block min-h-12 w-full rounded-xl border border-neutral-300 bg-surface px-3.5 py-3 text-base text-heading shadow-sm focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15';
@@ -41,7 +42,7 @@ export function RegisterPage() {
       subtitle={
         ticket
           ? 'Tell us about you and your organisation. We review every new organisation, usually within a day.'
-          : 'Free for up to 10 coaches. First, confirm your email address.'
+          : 'Free for 1 admin and up to 10 staff. First, confirm your email address.'
       }
       footer={
         <>
@@ -230,6 +231,7 @@ function Details({
   const [slugAvailable, setSlugAvailable] = useState<boolean | undefined>();
   const [register, result] = useRegisterOrganizationMutation();
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   const problem =
     fullName.trim().length === 0
@@ -238,7 +240,8 @@ function Details({
         ? 'Choose a password of at least 12 characters.'
         : !viaGoogle && password !== confirm
           ? 'The two passwords don’t match.'
-          : organizationProblem(organization, slugAvailable);
+          : organizationProblem(organization, slugAvailable) ||
+            (accepted ? '' : 'Please accept the terms of service and privacy policy.');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -253,6 +256,7 @@ function Details({
         full_name: fullName.trim(),
         password: viaGoogle ? undefined : password,
         organization: toOrganizationInput(organization),
+        accept_terms: accepted,
       }).unwrap();
       window.history.replaceState(null, '', '/');
       navigate('/', { replace: true });
@@ -303,8 +307,10 @@ function Details({
         <OrganizationFields value={organization} onChange={setOrganization} onAvailability={setSlugAvailable} />
       </fieldset>
       <p className="text-xs leading-5 text-neutral-500">
-        The Free plan includes 1 admin and 10 coaches. You can ask for more seats or upgrade later.
+        The Free plan includes 1 admin and 10 staff (coaches, teachers, consultants...). You can ask for more seats or
+        upgrade later.
       </p>
+      <TermsCheckbox checked={accepted} onChange={setAccepted} />
       {error && (
         <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
           {error}

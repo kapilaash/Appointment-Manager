@@ -1,10 +1,12 @@
 """An organisation's own page for its admins: details, plan, seat usage and seat requests."""
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import null, select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.dependencies import get_current_user, require_admin
 from app.core.config import settings
 from app.db.session import get_db_session
+from app.organizations.export import build_export
 from app.organizations.models import Organization, Plan, SeatRequest
 from app.organizations.service import audit, seat_usage
 from app.scheduling import bookings
@@ -64,6 +67,7 @@ async def organization_out(db: AsyncSession, organization: Organization) -> dict
         "contact_phone": organization.contact_phone,
         "reference_prefix": organization.reference_prefix,
         "booking_url": f"{settings.FRONTEND_URL.rstrip('/')}/{organization.slug}/book",
+        "terms": organization.terms,
         "plan": plan_out(organization.plan),
         "extra_admins": organization.extra_admins,
         "extra_coaches": organization.extra_coaches,
@@ -93,6 +97,30 @@ class OrganizationUpdateIn(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=40)
     timezone: str | None = Field(default=None, max_length=80)
     country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    staff_term: str | None = Field(default=None, min_length=2, max_length=40)
+    staff_term_plural: str | None = Field(default=None, min_length=2, max_length=40)
+    client_term: str | None = Field(default=None, min_length=2, max_length=40)
+    client_term_plural: str | None = Field(default=None, min_length=2, max_length=40)
+    session_term: str | None = Field(default=None, min_length=2, max_length=40)
+    session_term_plural: str | None = Field(default=None, min_length=2, max_length=40)
+
+    @field_validator(
+        "staff_term",
+        "staff_term_plural",
+        "client_term",
+        "client_term_plural",
+        "session_term",
+        "session_term_plural",
+    )
+    @classmethod
+    def clean_term(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        if len(value) < 2 or not all(char.isalpha() or char in " -'" for char in value):
+            raise ValueError("Use letters only, e.g. Teacher")
+        # Capitalise the first letter only, so "DJ" or "iOS developer" keep their spelling.
+        return value[0].upper() + value[1:]
 
     @field_validator("timezone")
     @classmethod
@@ -223,3 +251,23 @@ async def withdraw_seat_request(
     item.status = "withdrawn"
     await db.commit()
     return seat_request_out(item)
+
+
+@router.get("/export")
+async def export_organization(
+    user: User = Depends(require_admin), db: AsyncSession = Depends(get_db_session)
+) -> Response:
+    """Download everything this organisation has stored (data portability)."""
+    organization = await _organization(db, user)
+    content = await build_export(db, organization)
+    audit(db, "organization.exported", actor=user, organization_id=organization.id)
+    await db.commit()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d")
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{organization.slug}-export-{stamp}.zip"',
+            "Cache-Control": "no-store",
+        },
+    )

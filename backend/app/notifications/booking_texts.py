@@ -3,11 +3,12 @@
 Push and bell texts never include phone numbers or email addresses; emails may.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from app.notifications.delivery import BOOKING_REQUESTS, BOOKING_UPDATES, Alert
 from app.notifications.push import PushMessage
+from app.organizations.terms import Terms, lower
 
 REQUESTED = "booking.requested"
 CONFIRMED = "booking.confirmed"
@@ -28,6 +29,9 @@ class BookingFacts:
     coach_time: str
     client_time: str
     reason: str | None = None
+    # The organisation's name and its own words (Coach/Teacher, Demo class/Appointment).
+    organization: str = "the organisation"
+    terms: Terms = field(default_factory=Terms)
 
 
 def short_time(moment: datetime) -> str:
@@ -39,51 +43,53 @@ def first_name(name: str) -> str:
 
 
 def staff_alert(event_type: str, facts: BookingFacts) -> Alert | None:
-    """Bell + push for staff. Requests and expiries go to admins; the rest to the coach."""
+    """Bell + push for staff. Requests and expiries go to admins; the rest to the staff member."""
     who = first_name(facts.client_name)
+    session = facts.terms.session
     link = f"/requests?tab=bookings&ref={facts.reference}"
     if event_type == REQUESTED:
         return Alert(
             BOOKING_REQUESTS,
-            "New demo request",
+            f"New {lower(session)} request",
             f"{who} with {facts.coach_name} · {facts.coach_time}. Confirm or decline.",
             link,
         )
     if event_type == EXPIRED:
         return Alert(
             BOOKING_REQUESTS,
-            "Demo request expired",
+            f"{session} request expired",
             f"No one confirmed {who}'s request ({facts.coach_time}); the slot is free again.",
             "/requests?tab=bookings&status=expired",
         )
     calendar = "/appointments"
     if event_type in (CONFIRMED, CREATED):
-        return Alert(BOOKING_UPDATES, "Demo class booked", f"{who} · {facts.coach_time}", calendar)
+        return Alert(BOOKING_UPDATES, f"{session} booked", f"{who} · {facts.coach_time}", calendar)
     if event_type == RESCHEDULED:
         return Alert(
-            BOOKING_UPDATES, "Demo class moved", f"{who} · now {facts.coach_time}", calendar
+            BOOKING_UPDATES, f"{session} moved", f"{who} · now {facts.coach_time}", calendar
         )
     if event_type == CANCELLED:
         return Alert(
-            BOOKING_UPDATES, "Demo class cancelled", f"{who} · was {facts.coach_time}", calendar
+            BOOKING_UPDATES, f"{session} cancelled", f"{who} · was {facts.coach_time}", calendar
         )
     return None
 
 
 def client_push(event_type: str, facts: BookingFacts) -> PushMessage | None:
     link = "/booking-status"
+    session = lower(facts.terms.session)
     texts = {
-        CONFIRMED: ("Your demo class is confirmed", f"{facts.client_time} with {facts.coach_name}"),
+        CONFIRMED: (f"Your {session} is confirmed", f"{facts.client_time} with {facts.coach_name}"),
         DECLINED: (
-            "We couldn't confirm your demo request",
-            facts.reason or "Please choose another time or contact the academy.",
+            f"We couldn't confirm your {session} request",
+            facts.reason or f"Please choose another time or contact {facts.organization}.",
         ),
         EXPIRED: (
-            "Your demo request has expired",
-            "Please book a new time or contact the academy.",
+            f"Your {session} request has expired",
+            f"Please book a new time or contact {facts.organization}.",
         ),
-        RESCHEDULED: ("Your demo class has moved", f"Now {facts.client_time}"),
-        CANCELLED: ("Your demo class was cancelled", facts.reason or facts.client_time),
+        RESCHEDULED: (f"Your {session} has moved", f"Now {facts.client_time}"),
+        CANCELLED: (f"Your {session} was cancelled", facts.reason or facts.client_time),
     }
     if event_type not in texts:
         return None
@@ -95,22 +101,25 @@ def client_email(
     event_type: str, facts: BookingFacts, *, contact_phone: str | None
 ) -> tuple[str, str] | None:
     """Email to the client, when email is on and they gave an address."""
-    contact = f"Questions? Contact the academy: {contact_phone}\n" if contact_phone else ""
+    organization = facts.organization
+    session = lower(facts.terms.session)
+    contact = f"Questions? Contact {organization}: {contact_phone}\n" if contact_phone else ""
     reason = f"Reason: {facts.reason}\n" if facts.reason else ""
     footer = f"\nBooking reference: {facts.reference}\n{contact}"
     if event_type == REQUESTED:
         return (
-            "We received your demo class request",
+            f"We received your {session} request",
             (
                 f"Hello {facts.client_name},\n\n"
-                "Thank you! Your request has been sent. The academy will contact you to "
+                f"Thank you! Your request has been sent. {organization} will contact you to "
                 "confirm it.\n\n"
-                f"Requested time: {facts.client_time}\nCoach: {facts.coach_name}\n{footer}"
+                f"Requested time: {facts.client_time}\n"
+                f"{facts.terms.staff}: {facts.coach_name}\n{footer}"
             ),
         )
     if event_type == DECLINED:
         return (
-            "Your demo class request could not be confirmed",
+            f"Your {session} request could not be confirmed",
             (
                 f"Hello {facts.client_name},\n\n"
                 "Sorry, we couldn't confirm the time you asked for.\n"
@@ -119,7 +128,7 @@ def client_email(
         )
     if event_type == EXPIRED:
         return (
-            "Your demo class request has expired",
+            f"Your {session} request has expired",
             (
                 f"Hello {facts.client_name},\n\n"
                 f"We weren't able to confirm your request for {facts.client_time} in time, "

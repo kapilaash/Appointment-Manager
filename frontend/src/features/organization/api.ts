@@ -1,3 +1,4 @@
+import type { Terms } from './terms';
 import { api } from '../../app/store/api';
 import type { OrganizationStatus } from '../auth/api';
 
@@ -43,6 +44,7 @@ export type OrganizationDetails = {
   subscription_status: string | null;
   current_period_end: string | null;
   created_at: string;
+  terms?: Partial<Terms>;
 };
 export type SeatRequest = {
   id: string;
@@ -87,10 +89,18 @@ export const organizationApi = api.injectEndpoints({
     }),
     updateOrganization: build.mutation<
       OrganizationDetails,
-      Partial<Pick<OrganizationDetails, 'name' | 'contact_phone' | 'timezone' | 'country_code'>>
+      Partial<Pick<OrganizationDetails, 'name' | 'contact_phone' | 'timezone' | 'country_code'>> & {
+        staff_term?: string;
+        staff_term_plural?: string;
+        client_term?: string;
+        client_term_plural?: string;
+        session_term?: string;
+        session_term_plural?: string;
+      }
     >({
       query: (body) => ({ url: '/organization', method: 'PATCH', body }),
-      invalidatesTags: ['Organization', 'Dashboard'],
+      // The words also live on the signed-in person's organisation summary.
+      invalidatesTags: ['Organization', 'Dashboard', 'Auth'],
     }),
     seatRequests: build.query<SeatRequest[], void>({
       query: () => '/organization/seat-requests',

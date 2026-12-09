@@ -143,6 +143,7 @@ async def describe_user(
             slug=m.organization.slug,
             status=m.organization.status,
             role=m.role,
+            terms=m.organization.terms,
         )
         for m in memberships
     ]
@@ -440,6 +441,7 @@ async def validate_coach_invitation(
         ]
     return {
         "signup_fields": questions,
+        "terms": organization.terms,
         "email": token.email,
         "expires_at": token.expires_at,
         "organization_name": organization.name,

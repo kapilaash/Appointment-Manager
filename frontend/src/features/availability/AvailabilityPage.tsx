@@ -20,6 +20,7 @@ import {
   type PendingAvailabilityRequest,
 } from '../instructors/api';
 import { isPendingReceipt, useWithdrawChangeRequestMutation } from '../requests/api';
+import { useWords } from '../organization/useWords';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const blank: AvailabilityRule = { day_of_week: 0, start_local_time: '09:00', end_local_time: '17:00' };
@@ -43,6 +44,7 @@ function PendingChip({ children }: { children: string }) {
 }
 
 export function AvailabilityPage() {
+  const w = useWords();
   const me = useMeQuery();
   // Coach edits become requests that an administrator approves; admin edits apply at once.
   const needsApproval = me.data?.role === 'instructor';
@@ -226,7 +228,7 @@ export function AvailabilityPage() {
   if (instructors.isError)
     return (
       <div role="alert" className="rounded-lg bg-danger-50 p-4 text-sm text-danger-700">
-        Coach profiles could not be loaded. Refresh and try again.
+        {w.Staff} profiles could not be loaded. Refresh and try again.
       </div>
     );
 
@@ -248,9 +250,9 @@ export function AvailabilityPage() {
         </div>
         {instructors.data && instructors.data.length > 1 && (
           <label className="w-full text-sm font-medium text-neutral-700 sm:w-auto">
-            View coach
+            View {w.staff}
             <select
-              aria-label="View coach availability"
+              aria-label={`View ${w.staff} availability`}
               value={instructor?.id}
               onChange={(event) => setSelectedId(event.target.value)}
               className="mt-1 w-full rounded-lg border border-neutral-300 bg-surface px-3 text-sm sm:min-w-52"
@@ -278,7 +280,7 @@ export function AvailabilityPage() {
       )}
       {!needsApproval && pending.length > 0 && (
         <p role="status" className="rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-900">
-          This coach has {pending.length} availability {pending.length === 1 ? 'request' : 'requests'} waiting for
+          This {w.staff} has {pending.length} availability {pending.length === 1 ? 'request' : 'requests'} waiting for
           review.{' '}
           <Link className="font-semibold underline" to="/requests">
             Open approvals
@@ -291,7 +293,7 @@ export function AvailabilityPage() {
           <Card className="p-5 sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
               <div>
-                <h3 className="font-semibold text-neutral-900">Coach country and time zone</h3>
+                <h3 className="font-semibold text-neutral-900">{w.Staff} country and time zone</h3>
                 <p className="mt-1 text-sm text-neutral-500">
                   Weekly hours follow the selected IANA region, including daylight saving changes.
                 </p>
@@ -319,8 +321,8 @@ export function AvailabilityPage() {
                   timezone={timezoneDraft}
                   onCountryCodeChange={setCountryCodeDraft}
                   onTimezoneChange={setTimezoneDraft}
-                  countryLabel="Country where the coach lives"
-                  timezoneLabel="Coach time zone"
+                  countryLabel={`Country where the ${w.staff} lives`}
+                  timezoneLabel={`${w.Staff} time zone`}
                 />
                 <div className="mt-3 flex justify-end">
                   <Button

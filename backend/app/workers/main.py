@@ -31,6 +31,8 @@ from app.observability.error_tracking import (
     worker_span,
 )
 from app.organizations.access import active_admins, member_active
+from app.organizations.models import Organization
+from app.organizations.terms import Terms, capitalised, lower, with_article
 from app.scheduling import bookings
 from app.scheduling import change_requests as cr
 from app.scheduling.academy_settings import load_academy_settings
@@ -80,16 +82,23 @@ def _booking_notification_body(
     meeting_url: str,
     reason: str | None,
     booking_reference: str,
+    terms: Terms | None = None,
+    answers: list[dict] | None = None,
 ) -> str:
+    terms = terms or Terms()
     reason_line = f"Reason: {reason}\n" if reason else ""
+    answer_lines = "".join(
+        f"{answer.get('label')}: {answer.get('display')}\n" for answer in answers or []
+    )
     return (
-        f"A chess demo class has been {event_label}.\n\n"
-        f"Student: {student_name}\n"
+        f"{capitalised(with_article(terms.session))} has been {event_label}.\n\n"
+        f"{terms.client}: {student_name}\n"
         f"Parent/guardian: {parent_name}\n"
         f"Contact: {contact}\n"
-        f"Coach: {coach_name}\n"
+        f"{answer_lines}"
+        f"{terms.staff}: {coach_name}\n"
         f"When: {student_local_time}\n"
-        f"Coach local time: {coach_local_time}\n"
+        f"{terms.staff}'s local time: {coach_local_time}\n"
         f"Meeting link: {meeting_url}\n"
         f"{reason_line}"
         f"Booking reference: {booking_reference}\n"
@@ -300,7 +309,7 @@ ORGANIZATION_TEXTS = {
     "organization.approved": (
         "Your organisation is approved",
         (
-            f"Welcome to {settings.PRODUCT_NAME}! {{name}} is ready: invite your coaches and share "
+            f"Welcome to {settings.PRODUCT_NAME}! {{name}} is ready: invite your team and share "
             "your booking page."
         ),
         "/",
@@ -441,13 +450,21 @@ async def _deliver_booking_event(
     reason = payload.get("reason") or (
         appointment.decline_reason if event_type == texts.DECLINED else None
     )
+    organization = (
+        await db.get(Organization, appointment.organization_id)
+        if appointment.organization_id
+        else None
+    )
+    terms = Terms.of(organization)
     facts = texts.BookingFacts(
         reference=appointment.reference,
-        client_name=student.name if student else "Deleted student",
-        coach_name=instructor.display_name if instructor else "Coach",
+        client_name=student.name if student else f"Deleted {lower(terms.client)}",
+        coach_name=instructor.display_name if instructor else terms.staff,
         coach_time=texts.short_time(starts.astimezone(coach_zone)),
         client_time=texts.short_time(starts.astimezone(client_zone)),
         reason=reason,
+        organization=organization.name if organization else "the organisation",
+        terms=terms,
     )
     subject_ids = {"appointment_id": appointment.id}
 
@@ -536,12 +553,14 @@ async def _deliver_booking_event(
         meeting_url=appointment.meeting_url or "Not set",
         reason=reason,
         booking_reference=appointment.reference,
+        terms=terms,
+        answers=appointment.custom_answers,
     )
     for address in dict.fromkeys(staff_addresses):
         await _send_once(
             db,
             address=address,
-            subject=f"Chess demo class {label}",
+            subject=f"{terms.session} {label}",
             body=body,
             event_key=event_key,
             event_type=event_type,

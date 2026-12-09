@@ -133,7 +133,7 @@ function SeatRequests() {
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-heading">Seat requests</h2>
-          <p className="mt-1 text-sm text-neutral-500">Organisations asking for more admin or coach seats.</p>
+          <p className="mt-1 text-sm text-neutral-500">Organisations asking for more admin or staff seats.</p>
         </div>
         <select
           aria-label="Show requests"
@@ -302,7 +302,7 @@ function PlanEditor({ plan }: { plan: Plan }) {
           />
         </label>
         <label className="text-sm text-neutral-700">
-          Coaches included
+          Staff included
           <input
             className={field}
             type="number"

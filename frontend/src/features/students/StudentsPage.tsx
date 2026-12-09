@@ -5,8 +5,10 @@ import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
 import type { Student } from '../appointments/api';
 import { useDeleteStudentMutation, useStudentsQuery } from './api';
+import { useWords } from '../organization/useWords';
 
 export function StudentsPage() {
+  const w = useWords();
   const query = useStudentsQuery();
   const [deleteStudent, result] = useDeleteStudentMutation();
   const [selected, setSelected] = useState<Student | null>(null);
@@ -18,22 +20,24 @@ export function StudentsPage() {
     setError('');
     try {
       await deleteStudent(selected.id).unwrap();
-      setNotice('Student record deleted. Past bookings remain without student details.');
+      setNotice(`${w.Client} record deleted. Past bookings remain without their details.`);
       setSelected(null);
     } catch {
-      setError('This student has an active or future demo. Cancel or reschedule it before deleting their data.');
+      setError(
+        `This ${w.client} has an active or future ${w.session}. Cancel or reschedule it before deleting their data.`,
+      );
     }
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-heading">Students and families</h2>
-        <p className="mt-1 text-sm text-neutral-500">Contact details used for demo class coordination.</p>
+        <h2 className="text-2xl font-semibold tracking-tight text-heading">{w.Clients}</h2>
+        <p className="mt-1 text-sm text-neutral-500">Contact details used to arrange {w.sessions}.</p>
       </div>
       <p className="rounded-lg border border-neutral-200 bg-surface p-4 text-sm leading-6 text-neutral-600">
-        Deleting a student removes their contact details. Past bookings stay in the academy record with identifying
-        information removed; students with active or future demos must be handled first.
+        Deleting {w.aClient} removes their contact details. Past bookings stay in your records with identifying
+        information removed; {w.clients} with active or future {w.sessions} must be handled first.
       </p>
       {notice && (
         <p role="status" className="rounded-lg bg-success-50 p-3 text-sm text-success-800">
@@ -42,7 +46,7 @@ export function StudentsPage() {
       )}
       {query.isError && (
         <p role="alert" className="rounded-lg bg-danger-50 p-4 text-sm text-danger-700">
-          Could not load student records.
+          Could not load {w.client} records.
         </p>
       )}
       <Card className="overflow-hidden">
@@ -83,7 +87,7 @@ export function StudentsPage() {
                   }}
                 >
                   <Trash2 size={15} />
-                  Delete student
+                  Delete {w.client}
                 </Button>
               </article>
             ))}
@@ -91,20 +95,22 @@ export function StudentsPage() {
         ) : (
           <div className="px-6 py-14 text-center">
             <Users className="mx-auto text-neutral-500" />
-            <p className="mt-3 font-medium">No student records yet</p>
-            <p className="mt-1 text-sm text-neutral-500">Student records are created when a demo is booked.</p>
+            <p className="mt-3 font-medium">No {w.client} records yet</p>
+            <p className="mt-1 text-sm text-neutral-500">
+              {w.Client} records are created when {w.aSession} is booked.
+            </p>
           </div>
         )}
       </Card>
       <Dialog
         open={Boolean(selected)}
-        title="Delete this student?"
+        title={`Delete this ${w.client}?`}
         description={
           selected
-            ? `Permanently delete ${selected.name}'s student record and contact details? Past bookings will remain in the academy record with student details removed. This cannot be undone.`
+            ? `Permanently delete ${selected.name}'s record and contact details? Past bookings stay in your records with their details removed. This cannot be undone.`
             : undefined
         }
-        confirmLabel="Delete student data"
+        confirmLabel={`Delete ${w.client} data`}
         destructive
         busy={result.isLoading}
         onClose={() => setSelected(null)}

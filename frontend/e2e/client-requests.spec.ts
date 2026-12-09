@@ -20,6 +20,7 @@ async function requestDemo(client: Page, coachId: string, clientName: string, da
   // A browser set to UTC cannot suggest a country, so choose it as a client would.
   await client.getByLabel("Student's country").selectOption('GB');
   await client.getByLabel('Student time zone').selectOption('Europe/London');
+  await client.getByRole('checkbox', { name: /may use these details/ }).check();
   await client.getByRole('button', { name: 'Review booking' }).click();
   await expect(client.getByText('This sends a request.')).toBeVisible();
   await client.getByRole('button', { name: 'Send booking request' }).click();
@@ -72,7 +73,7 @@ test('a client request holds the slot until an admin confirms or declines it, an
     expect(first.reference).not.toBe(second.reference);
 
     await client.goto(first.statusUrl);
-    await expect(client.getByText('Waiting for the academy to confirm')).toBeVisible({ timeout: 30_000 });
+    await expect(client.getByText('Waiting for confirmation')).toBeVisible({ timeout: 30_000 });
     await expect(client.getByText(first.reference)).toBeVisible();
 
     // --- The admin is alerted in the app (bell) without any email. ---
@@ -86,14 +87,14 @@ test('a client request holds the slot until an admin confirms or declines it, an
               'GET',
               '/api/v1/notifications?limit=100',
             )
-          ).items.filter((item) => item.title === 'New demo request' && item.body.includes(`Asha`)).length,
+          ).items.filter((item) => item.title === 'New demo class request' && item.body.includes(`Asha`)).length,
         { timeout: 60_000 },
       )
       .toBeGreaterThanOrEqual(1);
 
     // --- Admin: contact the client, then confirm one request and decline the other. ---
     await admin.getByRole('link', { name: /^Approvals/ }).click();
-    await expect(admin.getByRole('button', { name: /^Client bookings/ })).toHaveAttribute('aria-current', 'page');
+    await expect(admin.getByRole('button', { name: /^Student bookings/ })).toHaveAttribute('aria-current', 'page');
     const firstCard = admin.getByRole('article', { name: `Booking request ${first.reference}` });
     await expect(firstCard).toBeVisible({ timeout: 30_000 });
     const whatsapp = await firstCard.getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
@@ -106,7 +107,7 @@ test('a client request holds the slot until an admin confirms or declines it, an
 
     const secondCard = admin.getByRole('article', { name: `Booking request ${second.reference}` });
     await secondCard.getByRole('button', { name: 'Decline' }).click();
-    await admin.getByLabel('Reason for the client (optional)').fill('The coach is away that week.');
+    await admin.getByLabel('Reason for the student (optional)').fill('The coach is away that week.');
     await admin.getByRole('button', { name: 'Decline request' }).click();
     await expect(admin.getByText(`Declined ${second.reference}. The time is free again.`)).toBeVisible();
 
@@ -127,4 +128,12 @@ test('a client request holds the slot until an admin confirms or declines it, an
     if (coachUserId) await deactivateUser(admin, adminContext, coachUserId);
     await adminContext.close();
   }
+});
+
+test('legal pages are public and the booking form needs privacy consent', async ({ page }) => {
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'Privacy policy', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible();
+  await page.getByRole('link', { name: 'Terms of service' }).click();
+  await expect(page.getByRole('heading', { name: 'Terms of service', level: 1 })).toBeVisible();
 });

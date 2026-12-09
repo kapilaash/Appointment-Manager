@@ -3,58 +3,60 @@ import { Link } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { useMeQuery } from '../auth/api';
 import { PRODUCT_NAME } from '../../lib/brand';
+import { say } from '../organization/terms';
+import { useWords } from '../organization/useWords';
 
 type GuideStep = { title: string; description: string; to: string; action: string };
 
 const notificationsStep: GuideStep = {
   title: 'Install the app and turn on notifications',
   description:
-    'Install the academy app from the account menu (on iPhone: Share → Add to Home Screen). Then turn on notifications in My profile so your phone or computer alerts you. Everything also appears under the bell.',
+    'Install the app from the account menu (on iPhone: Share → Add to Home Screen). Then turn on notifications in My profile so your phone or computer alerts you. Everything also appears under the bell.',
   to: '/profile#notifications',
   action: 'Set up notifications',
 };
 
 const adminSteps: GuideStep[] = [
   {
-    title: 'Handle client booking requests',
+    title: 'Handle [[client]] booking requests',
     description:
-      'Clients who book online send a request that holds the time. Open Approvals → Client bookings, contact the client with one tap (WhatsApp, call or copy a ready message), then confirm or decline. Unanswered requests are released automatically after the hold time set in Settings.',
+      '[[Clients]] who book online send a request that holds the time. Open Approvals → [[Client]] bookings, contact the [[client]] with one tap (WhatsApp, call or copy a ready message), then confirm or decline. Unanswered requests are released automatically after the hold time set in Settings.',
     to: '/requests',
-    action: 'Open client bookings',
+    action: 'Open [[client]] bookings',
   },
   notificationsStep,
   {
     title: 'Invite your coaching team',
     description:
-      'Create a coach invitation using the email address they will use to sign in. Share the one-time link (it expires after 48 hours) by WhatsApp or email.',
+      'Create [[aStaff]] invitation using the email address they will use to sign in. Share the one-time link (it expires after 48 hours) by WhatsApp or email.',
     to: '/coaches',
-    action: 'Manage coach accounts',
+    action: 'Manage [[staff]] accounts',
   },
   {
     title: 'Keep availability current',
     description:
-      'Coaches set weekly hours in their own time zone. Date-specific exceptions handle holidays and one-off schedule changes. Changes you make here apply immediately.',
+      '[[Staffs]] set weekly hours in their own time zone. Date-specific exceptions handle holidays and one-off schedule changes. Changes you make here apply immediately.',
     to: '/availability',
     action: 'Review availability',
   },
   {
-    title: 'Approve coach requests',
+    title: 'Approve [[staff]] requests',
     description:
-      'When a coach changes their hours, time off, extra hours, or time zone, or asks to cancel or reschedule a demo, nothing changes until you approve it. Every admin is notified; the coach is told your decision.',
+      'When [[aStaff]] changes their hours, time off, extra hours, or time zone, or asks to cancel or reschedule [[aSession]], nothing changes until you approve it. Every admin is notified; the [[staff]] is told your decision.',
     to: '/requests',
     action: 'Open approvals',
   },
   {
-    title: 'Match a client to a coach',
+    title: 'Match [[aClient]] to [[aStaff]]',
     description:
-      'Team availability shows every coach’s free and booked time for a day in the client’s time zone. Select a free block to start a booking with that coach.',
+      'Team availability shows every [[staff]]’s free and booked time for a day in the [[client]]’s time zone. Select a free block to start a booking with that [[staff]].',
     to: '/team',
     action: 'Open team availability',
   },
   {
-    title: 'Book a demo class',
+    title: 'Book [[aSession]]',
     description:
-      'Choose an available coach and time, then add the student’s phone number (and email if they have one). Bookings you make are confirmed straight away.',
+      'Choose an available [[staff]] and time, then add the [[client]]’s phone number (and email if they have one). Bookings you make are confirmed straight away.',
     to: '/book',
     action: 'Create a booking',
   },
@@ -68,7 +70,7 @@ const adminSteps: GuideStep[] = [
   {
     title: 'Keep your account secure',
     description:
-      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an academy admin for a reset link. Your username is your email address.',
+      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an admin for a reset link. Your username is your email address.',
     to: '/profile#security',
     action: 'Open password & security',
   },
@@ -79,7 +81,7 @@ const coachSteps: GuideStep[] = [
   {
     title: 'Complete your profile',
     description:
-      'Set the country and IANA time zone where you coach. Availability and appointment times follow this region’s daylight-saving rules.',
+      'Set the country and IANA time zone where you [[staff]]. Availability and appointment times follow this region’s daylight-saving rules.',
     to: '/profile',
     action: 'Edit your profile',
   },
@@ -91,16 +93,16 @@ const coachSteps: GuideStep[] = [
     action: 'Manage availability',
   },
   {
-    title: 'Need to move or cancel a demo?',
+    title: 'Need to move or cancel [[aSession]]?',
     description:
-      'Open the demo and choose Request reschedule or Request cancellation. The booking stays as it is until an administrator approves, and the family is only told after approval.',
+      'Open the [[session]] and choose Request reschedule or Request cancellation. The booking stays as it is until an administrator approves, and the family is only told after approval.',
     to: '/my-requests',
     action: 'See my requests',
   },
   {
     title: 'Review your classes',
     description:
-      'Open the calendar or appointments list to check student details, meeting links, and updates. You can mark an ended demo as completed.',
+      'Open the calendar or appointments list to check [[client]] details, meeting links, and updates. You can mark an ended [[session]] as completed.',
     to: '/calendar',
     action: 'View your calendar',
   },
@@ -113,26 +115,27 @@ const coachSteps: GuideStep[] = [
   {
     title: 'Keep your account secure',
     description:
-      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an academy admin for a reset link. Your username is your email address.',
+      'Change your password or turn on two-step sign-in under Password & security. Forgot your password? Use “Forgot your password?” on the sign-in page or ask an admin for a reset link. Your username is your email address.',
     to: '/profile#security',
     action: 'Open password & security',
   },
 ];
 
 function GuideCard({ step, index }: { step: GuideStep; index: number }) {
+  const w = useWords();
   return (
     <li className="flex gap-3">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-50 text-sm font-semibold text-accent-700">
         {index + 1}
       </span>
       <div className="min-w-0 flex-1">
-        <h4 className="font-medium text-neutral-900">{step.title}</h4>
-        <p className="mt-1 text-sm leading-6 text-neutral-600">{step.description}</p>
+        <h4 className="font-medium text-neutral-900">{say(step.title, w)}</h4>
+        <p className="mt-1 text-sm leading-6 text-neutral-600">{say(step.description, w)}</p>
         <Link
           to={step.to}
           className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-accent-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
         >
-          {step.action}
+          {say(step.action, w)}
           <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
@@ -141,6 +144,7 @@ function GuideCard({ step, index }: { step: GuideStep; index: number }) {
 }
 
 export function HelpPage() {
+  const w = useWords();
   const { data: user } = useMeQuery();
   const isAdmin = user?.role === 'admin';
   const steps = isAdmin ? adminSteps : coachSteps;
@@ -153,7 +157,7 @@ export function HelpPage() {
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">A clear path through your workspace</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
           Quick guides for the everyday tasks in {PRODUCT_NAME}. Your guide is tailored to your{' '}
-          {isAdmin ? 'administrator' : 'coach'} role.
+          {isAdmin ? 'administrator' : w.staff} role.
         </p>
       </header>
 
@@ -164,13 +168,13 @@ export function HelpPage() {
               <GuideIcon size={19} aria-hidden="true" />
             </span>
             <div>
-              <h3 className="font-semibold text-neutral-900">{isAdmin ? 'Administrator guide' : 'Coach guide'}</h3>
-              <p className="mt-0.5 text-sm text-neutral-500">Four steps to keep the academy running smoothly</p>
+              <h3 className="font-semibold text-neutral-900">{isAdmin ? 'Administrator guide' : `${w.Staff} guide`}</h3>
+              <p className="mt-0.5 text-sm text-neutral-500">Four steps to keep things running smoothly</p>
             </div>
           </div>
           <ol className="mt-6 space-y-5">
             {steps.map((step, index) => (
-              <GuideCard key={step.title} step={step} index={index} />
+              <GuideCard key={say(step.title, w)} step={step} index={index} />
             ))}
           </ol>
         </Card>
@@ -184,8 +188,12 @@ export function HelpPage() {
               <h3 className="font-semibold text-neutral-900">Time zone tips</h3>
             </div>
             <ul className="mt-4 space-y-3 text-sm leading-6 text-neutral-600">
-              <li>Availability is stored in the coach’s selected IANA region, including daylight-saving changes.</li>
-              <li>Booking times are shown in the coach’s time zone. Check that region before confirming a class.</li>
+              <li>
+                Availability is stored in the {w.staff}’s selected IANA region, including daylight-saving changes.
+              </li>
+              <li>
+                Booking times are shown in the {w.staff}’s time zone. Check that region before confirming {w.aSession}.
+              </li>
               <li>Use a date-specific exception for a single holiday instead of changing the weekly schedule.</li>
             </ul>
           </Card>
@@ -219,11 +227,11 @@ export function HelpPage() {
           <div>
             <h3 className="font-semibold text-neutral-900">Protect family information</h3>
             <p className="mt-1 text-sm leading-6 text-neutral-700">
-              Use the booking contact address for a parent or guardian when appropriate. Keep instructor notes limited
-              to details needed for the class, and avoid putting sensitive information in email or meeting links.
+              Use the booking contact address for a parent or guardian when appropriate. Keep {w.staff} notes limited to
+              details needed for the class, and avoid putting sensitive information in email or meeting links.
             </p>
             <p className="mt-2 text-sm text-neutral-600">
-              For account access, invitations, or a reset link, contact the academy administrator.
+              For account access, invitations, or a reset link, contact your organisation’s administrator.
             </p>
           </div>
         </div>

@@ -67,6 +67,9 @@ const RegisterPage = lazy(() =>
 const OrganizationPage = lazy(() =>
   import('../../features/organization/OrganizationPage').then((module) => ({ default: module.OrganizationPage })),
 );
+const LegalPage = lazy(() =>
+  import('../../features/legal/LegalPage').then((module) => ({ default: module.LegalPage })),
+);
 const FieldsPage = lazy(() =>
   import('../../features/fields/FieldsPage').then((module) => ({ default: module.FieldsPage })),
 );
@@ -146,6 +149,24 @@ export const router = createBrowserRouter([
     element: (
       <RouteBoundary>
         <PublicBookingPage />
+      </RouteBoundary>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/privacy',
+    element: (
+      <RouteBoundary>
+        <LegalPage kind="privacy" />
+      </RouteBoundary>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/terms',
+    element: (
+      <RouteBoundary>
+        <LegalPage kind="terms" />
       </RouteBoundary>
     ),
     errorElement: <RouteErrorPage />,

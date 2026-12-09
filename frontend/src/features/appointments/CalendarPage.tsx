@@ -22,6 +22,7 @@ import { useMeQuery } from '../auth/api';
 import { isPendingReceipt } from '../requests/api';
 import { apiErrorDetail } from '../../lib/apiError';
 import { BookingAnswers } from '../fields/BookingAnswers';
+import { useWords } from '../organization/useWords';
 
 /**
  * The API needs absolute times. In a named time zone FullCalendar reports the visible range
@@ -38,6 +39,7 @@ function queryWindow(range: { start: string; end: string }) {
 }
 
 export function CalendarPage() {
+  const w = useWords();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileCalendar, setIsMobileCalendar] = useState(() => window.matchMedia('(max-width: 639px)').matches);
   const [instructorId, setInstructorId] = useState('');
@@ -170,13 +172,13 @@ export function CalendarPage() {
     () =>
       appointmentRows.map((item) => ({
         id: item.id,
-        title: `${item.student?.name ?? 'Deleted student'} · ${item.instructor_name}`,
+        title: `${item.student?.name ?? `Deleted ${w.client}`} · ${item.instructor_name}`,
         start: item.starts_at,
         end: item.ends_at,
         classNames: [`calendar-event-${item.status}`],
         extendedProps: { status: item.status, instructorName: item.instructor_name },
       })),
-    [appointmentRows],
+    [appointmentRows, w.client],
   );
   const statusCounts = useMemo(
     () =>
@@ -197,8 +199,8 @@ export function CalendarPage() {
       const result = await reschedule({ id: appointment.id, starts_at: selectedSlot, reason: reason.trim() }).unwrap();
       setNotice(
         isPendingReceipt(result)
-          ? 'Reschedule request sent. The demo stays at its current time until an administrator approves it.'
-          : 'Demo rescheduled. The coach and client were sent an update.',
+          ? `Reschedule request sent. The ${w.session} stays at its current time until an administrator approves it.`
+          : `${w.Session} rescheduled. The ${w.staff} and ${w.client} were sent an update.`,
       );
       setSearchParams({ appointment: appointment.id }, { replace: true });
       setSelectedSlot('');
@@ -220,10 +222,10 @@ export function CalendarPage() {
     try {
       await complete(appointment.id).unwrap();
       setCompleteDialogOpen(false);
-      setNotice('Demo marked as completed.');
+      setNotice(`${w.Session} marked as completed.`);
     } catch {
       setCompleteError(
-        'This demo could not be marked complete. It may still be in progress or may have been cancelled.',
+        `This ${w.session} could not be marked complete. It may still be in progress or may have been cancelled.`,
       );
     }
   }
@@ -240,12 +242,12 @@ export function CalendarPage() {
         </div>
         <div className="grid gap-2 sm:flex">
           <select
-            aria-label="Filter calendar by instructor"
+            aria-label={`Filter calendar by ${w.staff}`}
             value={instructorId}
             onChange={(event) => setInstructorId(event.target.value)}
             className="w-full rounded-lg border border-neutral-300 bg-surface px-3 text-sm sm:w-auto"
           >
-            <option value="">All instructors</option>
+            <option value="">All {w.staffs}</option>
             {instructors.data?.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.display_name}
@@ -276,13 +278,13 @@ export function CalendarPage() {
       )}
       {appointmentId && focusedAppointment.isLoading && (
         <Card className="p-5">
-          <p className="text-sm text-neutral-500">Loading demo details…</p>
+          <p className="text-sm text-neutral-500">Loading {w.session} details…</p>
         </Card>
       )}
       {appointmentId && focusedAppointment.isError && (
         <Card className="p-5">
           <p role="alert" className="text-sm text-danger-700">
-            This demo could not be loaded. Return to the appointments list and try again.
+            This {w.session} could not be loaded. Return to the appointments list and try again.
           </p>
           <Button variant="secondary" className="mt-3" onClick={closeFocusedAppointment}>
             <ChevronLeft size={15} />
@@ -293,7 +295,7 @@ export function CalendarPage() {
       {currentUser.isSuccess && isRescheduling && !canReschedule && (
         <Card className="p-5">
           <p role="alert" className="text-sm text-danger-700">
-            Only an administrator can reschedule demo classes.
+            Only an administrator can reschedule {w.sessions}.
           </p>
           <Button variant="secondary" className="mt-3" onClick={closeFocusedAppointment}>
             <ChevronLeft size={15} />
@@ -305,9 +307,9 @@ export function CalendarPage() {
         <Card className="ui-enter p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">Demo details</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">{w.Session} details</p>
               <h3 className="mt-1 text-lg font-semibold text-heading">
-                {appointment.student?.name ?? 'Deleted student'} with {appointment.instructor_name}
+                {appointment.student?.name ?? `Deleted ${w.client}`} with {appointment.instructor_name}
               </h3>
               <p className="mt-1 text-sm text-neutral-600">
                 {formatInTimeZone(
@@ -317,7 +319,7 @@ export function CalendarPage() {
                 )}
               </p>
               <p className="mt-1 text-xs text-neutral-500">
-                Coach time zone: {appointment.instructor_timezone}
+                {w.Staff} time zone: {appointment.instructor_timezone}
                 {appointment.student?.phone ? ` · ${appointment.student.phone}` : ''}
                 {appointment.student?.email ? ` · ${appointment.student.email}` : ''}
                 {` · Ref ${appointment.reference}`}
@@ -406,10 +408,10 @@ export function CalendarPage() {
             Cancel rescheduling
           </Button>
           <p className="text-xs font-semibold uppercase tracking-wide text-accent-700">
-            {needsApproval ? 'Request a new time' : 'Reschedule demo'}
+            {needsApproval ? 'Request a new time' : `Reschedule ${w.session}`}
           </p>
           <h3 className="mt-1 text-lg font-semibold text-heading">
-            {appointment.student?.name ?? 'Deleted student'} with {appointment.instructor_name}
+            {appointment.student?.name ?? `Deleted ${w.client}`} with {appointment.instructor_name}
           </h3>
           <p className="mt-1 text-sm text-neutral-600">
             Choose a new time in {appointment.instructor_timezone}.{' '}
@@ -426,7 +428,7 @@ export function CalendarPage() {
               <label className="text-sm font-medium text-neutral-700">
                 New date
                 <input
-                  aria-label="New demo date"
+                  aria-label="New date"
                   type="date"
                   min={todayInCoachTimezone}
                   value={rescheduleDay}
@@ -484,7 +486,7 @@ export function CalendarPage() {
                   maxLength={1000}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
-                  placeholder="For example, the coach is unavailable at the original time."
+                  placeholder={`For example, the ${w.staff} is unavailable at the original time.`}
                   className="mt-2 block min-h-24 w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm"
                 />
               </label>
@@ -507,10 +509,10 @@ export function CalendarPage() {
 
       <Dialog
         open={completeDialogOpen}
-        title="Mark this demo as completed?"
+        title={`Mark this ${w.session} as completed?`}
         description={
           appointment
-            ? `Confirm that the demo for ${appointment.student?.name ?? 'Deleted student'} with ${appointment.instructor_name} took place. Its status will change to completed.`
+            ? `Confirm that the ${w.session} for ${appointment.student?.name ?? `Deleted ${w.client}`} with ${appointment.instructor_name} took place. Its status will change to completed.`
             : undefined
         }
         confirmLabel="Mark completed"

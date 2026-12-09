@@ -22,12 +22,11 @@ from app.core.config import settings
 from app.custom_fields import service as custom_fields
 from app.db.session import get_db_session
 from app.notifications import booking_texts as booking_events
-from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
 from app.organizations.access import coach_active, coach_is_active_here
 from app.organizations.models import Organization
 from app.organizations.public import public_organization
-from app.scheduling import bookings
+from app.scheduling import bookings, erasure
 from app.scheduling import change_requests as cr
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import (
@@ -37,7 +36,6 @@ from app.scheduling.models import (
     Appointment,
     AvailabilityException,
     AvailabilityRule,
-    BookingAccessToken,
     ChangeRequest,
     NotificationEvent,
     OutboxEvent,
@@ -170,6 +168,8 @@ class BookingIn(BaseModel):
 
 class PublicBookingIn(BookingIn):
     student: PublicStudentIn
+    # The client (or their parent/guardian) agrees to the organisation's privacy notice.
+    privacy_consent: bool = False
     # Honeypot field for unsophisticated form bots; it is hidden from people.
     website: str = Field(default="", max_length=200)
 
@@ -831,6 +831,7 @@ async def public_booking_settings(
             "slug": org.slug,
             "timezone": org.timezone,
             "country_code": org.country_code,
+            "terms": org.terms,
         },
         "demo_duration_minutes": config["demo_duration_minutes"],
         "request_hold_hours": config["request_hold_hours"],
@@ -1162,6 +1163,7 @@ async def _create_booking(
     db: AsyncSession,
     *,
     as_request: bool = False,
+    consented: bool = False,
 ) -> tuple[dict, str | None]:
     """Create a booking; with as_request, a client request that holds the slot for an admin.
 
@@ -1216,6 +1218,8 @@ async def _create_booking(
         str(data.student.email).strip().lower() if data.student.email else None
     )
     student = Student(**student_fields)
+    if consented:
+        student.privacy_consent_at = datetime.now(UTC)
     db.add(student)
     await db.flush()
     ends = start + timedelta(minutes=data.duration_minutes)
@@ -1297,7 +1301,11 @@ async def public_book_demo(
     if data.meeting_url is not None:
         raise HTTPException(422, "Meeting links are managed by the academy")
     if data.override_reason is not None:
-        raise HTTPException(422, "Only the academy can book a coach outside the matching rules")
+        raise HTTPException(422, "Only the organisation can book outside the matching rules")
+    if not data.privacy_consent:
+        raise HTTPException(
+            422, "Please agree to the privacy notice (or ask a parent or guardian to book)."
+        )
     waiting = await db.scalar(
         select(func.count(Appointment.id))
         .join(Student, Student.id == Appointment.student_id)
@@ -1313,7 +1321,9 @@ async def public_book_demo(
             "You already have requests waiting for the academy. "
             "They'll contact you soon; please wait before sending more.",
         )
-    result, status_token = await _create_booking(data, idempotency_key, None, db, as_request=True)
+    result, status_token = await _create_booking(
+        data, idempotency_key, None, db, as_request=True, consented=True
+    )
     # The public client only needs a receipt. Do not echo student contact data or
     # internal appointment fields from this unauthenticated endpoint. The status-link token
     # is returned once, on the request that created the booking; a retried request with the
@@ -1639,61 +1649,8 @@ async def delete_student_data(
     student = await db.get(Student, student_id)
     if student is None:
         raise HTTPException(404, "Student not found")
-    now = datetime.now(UTC)
-    upcoming = await db.scalar(
-        select(func.count(Appointment.id)).where(
-            Appointment.student_id == student.id,
-            Appointment.status.in_(BLOCKING_STATUSES),
-            Appointment.ends_at > now,
-        )
-    )
-    if upcoming:
-        raise HTTPException(
-            409, "Cancel or reschedule active and future classes before deleting student data"
-        )
-    appointment_ids = list(
-        await db.scalars(select(Appointment.id).where(Appointment.student_id == student.id))
-    )
-    result = "deleted"
-    if appointment_ids:
-        await db.execute(
-            delete(NotificationEvent).where(
-                NotificationEvent.appointment_id.in_(appointment_ids),
-                NotificationEvent.recipient == student.email,
-            )
-        )
-        # The client's status links and followed devices identify them too.
-        await db.execute(
-            delete(BookingAccessToken).where(BookingAccessToken.appointment_id.in_(appointment_ids))
-        )
-        await db.execute(
-            delete(PushSubscription).where(PushSubscription.appointment_id.in_(appointment_ids))
-        )
-        appointments = (
-            await db.scalars(select(Appointment).where(Appointment.id.in_(appointment_ids)))
-        ).all()
-        for appointment in appointments:
-            appointment.student_id = None
-            appointment.notes = None
-            appointment.cancellation_reason = None
-            appointment.reschedule_reason = None
-        await db.flush()
-        pending_events = (
-            await db.scalars(
-                select(OutboxEvent).where(
-                    OutboxEvent.aggregate_id.in_(appointment_ids),
-                    OutboxEvent.event_type.in_(["booking.cancelled", "booking.rescheduled"]),
-                    OutboxEvent.processing_status.in_(["pending", "processing"]),
-                )
-            )
-        ).all()
-        for event in pending_events:
-            event.payload = {key: value for key, value in event.payload.items() if key != "reason"}
-        for appointment_id in appointment_ids:
-            _queue_appointment_search_sync(db, appointment_id)
-    await db.delete(student)
-    await db.commit()
-    return {"status": result}
+    await erasure.erase_client(db, student)
+    return {"status": "deleted"}
 
 
 def _interval_out(interval: Interval) -> dict[str, str]:
