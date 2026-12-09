@@ -92,3 +92,19 @@ async def test_admins_choose_their_words(world, client) -> None:
     assert public.json()["organization"]["terms"]["session"] == "Consultation"
     bad = await client.patch("/api/v1/organization", json={"staff_term": "<b>x</b>"})
     assert bad.status_code == 422
+
+
+async def test_getting_started_checklist_tracks_first_steps(world, client) -> None:
+    before = (await client.get("/api/v1/organization/getting-started")).json()
+    assert before == {
+        "staff_added": False,
+        "hours_set": False,
+        "words_chosen": False,
+        "fields_set_up": False,
+        "notifications_on": False,
+        "first_booking": False,
+    }
+    await client.patch("/api/v1/organization", json={"staff_term": "Teacher"})
+    await client.post("/api/v1/custom-fields/templates/school")
+    after = (await client.get("/api/v1/organization/getting-started")).json()
+    assert after["words_chosen"] and after["fields_set_up"]

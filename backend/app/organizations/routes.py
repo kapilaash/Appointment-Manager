@@ -8,19 +8,23 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import null, select
+from sqlalchemy import func, null, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.core.config import settings
+from app.custom_fields.models import CustomField
 from app.db.session import get_db_session
+from app.notifications.models import PushSubscription
+from app.organizations.access import coach_is_active_here
 from app.organizations.export import build_export
 from app.organizations.models import Organization, Plan, SeatRequest
 from app.organizations.service import audit, seat_usage
+from app.organizations.terms import DEFAULTS as DEFAULT_TERMS
 from app.scheduling import bookings
-from app.scheduling.models import OutboxEvent
-from app.users.models import User
+from app.scheduling.models import Appointment, AvailabilityRule, OutboxEvent
+from app.users.models import Instructor, User
 
 router = APIRouter(prefix="/api/v1/organization", tags=["Organisation"])
 
@@ -271,3 +275,35 @@ async def export_organization(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/getting-started")
+async def getting_started(
+    user: User = Depends(require_admin), db: AsyncSession = Depends(get_db_session)
+) -> dict[str, Any]:
+    """Which first-week steps this organisation has done (for the dashboard checklist)."""
+    organization = await _organization(db, user)
+    staff = await db.scalar(
+        select(func.count())
+        .select_from(Instructor)
+        .join(User, User.id == Instructor.user_id)
+        .where(coach_is_active_here())
+    )
+    hours = await db.scalar(select(func.count(func.distinct(AvailabilityRule.instructor_id))))
+    fields = await db.scalar(
+        select(func.count()).select_from(CustomField).where(CustomField.archived_at.is_(None))
+    )
+    devices = await db.scalar(
+        select(func.count())
+        .select_from(PushSubscription)
+        .where(PushSubscription.user_id == user.id)
+    )
+    bookings = await db.scalar(select(func.count()).select_from(Appointment))
+    return {
+        "staff_added": bool(staff),
+        "hours_set": bool(hours),
+        "words_chosen": organization.terms != DEFAULT_TERMS,
+        "fields_set_up": bool(fields),
+        "notifications_on": bool(devices),
+        "first_booking": bool(bookings),
+    }

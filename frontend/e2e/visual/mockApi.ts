@@ -468,6 +468,15 @@ export async function mockApi(
         google_enabled: true,
         registration_open: true,
       });
+    if (path === '/organization/getting-started')
+      return respond(route, {
+        staff_added: true,
+        hours_set: true,
+        words_chosen: true,
+        fields_set_up: false,
+        notifications_on: false,
+        first_booking: true,
+      });
     if (path === '/organization')
       return respond(route, {
         id: 'org-1',

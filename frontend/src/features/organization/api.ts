@@ -102,6 +102,20 @@ export const organizationApi = api.injectEndpoints({
       // The words also live on the signed-in person's organisation summary.
       invalidatesTags: ['Organization', 'Dashboard', 'Auth'],
     }),
+    gettingStarted: build.query<
+      {
+        staff_added: boolean;
+        hours_set: boolean;
+        words_chosen: boolean;
+        fields_set_up: boolean;
+        notifications_on: boolean;
+        first_booking: boolean;
+      },
+      void
+    >({
+      query: () => '/organization/getting-started',
+      providesTags: ['Organization', 'Coaches', 'Availability', 'CustomFields', 'PushDevices', 'Appointments'],
+    }),
     seatRequests: build.query<SeatRequest[], void>({
       query: () => '/organization/seat-requests',
       providesTags: ['Organization'],
@@ -141,6 +155,7 @@ export const organizationApi = api.injectEndpoints({
 export const {
   useMyOrganizationQuery,
   useUpdateOrganizationMutation,
+  useGettingStartedQuery,
   useSeatRequestsQuery,
   useRequestSeatsMutation,
   useWithdrawSeatRequestMutation,
