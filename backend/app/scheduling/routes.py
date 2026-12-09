@@ -19,6 +19,7 @@ from app.auth.dependencies import get_current_user, require_admin
 from app.auth.session_store import get_redis_client
 from app.availability.engine import Interval, actual_windows, generate_slots, merge, subtract
 from app.core.config import settings
+from app.custom_fields import service as custom_fields
 from app.db.session import get_db_session
 from app.notifications import booking_texts as booking_events
 from app.notifications.models import PushSubscription
@@ -151,6 +152,15 @@ class BookingIn(BaseModel):
     student: StudentIn
     notes: str | None = Field(default=None, max_length=4000)
     meeting_url: str | None = Field(default=None, max_length=2048)
+    # Answers to the organisation's client questions, keyed by field id.
+    answers: dict[str, Any] = Field(default_factory=dict, max_length=60)
+    # Admins only: why a coach who doesn't match these answers is booked anyway.
+    override_reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("override_reason")
+    @classmethod
+    def clean_override(cls, value: str | None) -> str | None:
+        return value.strip() or None if value else None
 
     @field_validator("meeting_url")
     @classmethod
@@ -1125,6 +1135,8 @@ async def _appointment_out(db: AsyncSession, appointment: Appointment) -> dict:
         "meeting_url": appointment.meeting_url,
         "cancellation_reason": appointment.cancellation_reason,
         "reschedule_reason": appointment.reschedule_reason,
+        "custom_answers": appointment.custom_answers or [],
+        "match_override": appointment.match_override,
         "instructor_timezone": coach.timezone if coach else "UTC",
         "student": {
             "id": str(student.id),
@@ -1180,6 +1192,14 @@ async def _create_booking(
     )
     if coach is None:
         raise HTTPException(404, "Coach is not available for booking")
+    answers, match_override = await custom_fields.check_booking(
+        db,
+        coach,
+        data.answers,
+        public=as_request,
+        override_reason=data.override_reason,
+        actor=await db.get(User, creator_id) if creator_id else None,
+    )
     if data.starts_at.tzinfo is None:
         raise HTTPException(422, "Appointment start must include a time zone")
     start = data.starts_at.astimezone(UTC)
@@ -1220,6 +1240,8 @@ async def _create_booking(
         if "meeting_url" in data.model_fields_set
         else coach.meeting_url,
         idempotency_key=idempotency_key,
+        custom_answers=answers,
+        match_override=match_override,
     )
     db.add(appointment)
     await db.flush()
@@ -1273,6 +1295,8 @@ async def public_book_demo(
         raise HTTPException(400, "Unable to process this booking request")
     if data.meeting_url is not None:
         raise HTTPException(422, "Meeting links are managed by the academy")
+    if data.override_reason is not None:
+        raise HTTPException(422, "Only the academy can book a coach outside the matching rules")
     waiting = await db.scalar(
         select(func.count(Appointment.id))
         .join(Student, Student.id == Appointment.student_id)

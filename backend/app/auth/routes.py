@@ -33,6 +33,7 @@ from app.auth.schemas import (
     CoachInvitationOut,
     CoachInvitationTokenIn,
     CoachRegistrationIn,
+    InvitationAcceptIn,
     LoginRequest,
     MessageResponse,
     MfaChallengeOut,
@@ -49,6 +50,7 @@ from app.auth.tokens import issue_token, token_digest
 from app.core.config import settings
 from app.core.mailer import build_message, send_message
 from app.core.security import hash_password, verify_password
+from app.custom_fields import service as custom_fields
 from app.db.session import get_db_session
 from app.insights import activity
 from app.organizations.models import MemberRole, Organization, OrganizationStatus
@@ -428,11 +430,20 @@ async def validate_coach_invitation(
     token = await _usable_invitation(db, payload.token)
     organization = await db.get(Organization, token.organization_id)
     assert organization is not None
+    role = token.role or "coach"
+    questions = []
+    if role == MemberRole.COACH.value:
+        await bind_organization(db, organization.id)
+        questions = [
+            custom_fields.public_field_out(field, required=field.coach_required)
+            for field in custom_fields.signup_fields(await custom_fields.load_fields(db))
+        ]
     return {
+        "signup_fields": questions,
         "email": token.email,
         "expires_at": token.expires_at,
         "organization_name": organization.name,
-        "role": token.role or "coach",
+        "role": role,
         "account_exists": bool(
             await db.scalar(select(User.id).where(User.email == token.email.strip().lower()))
         ),
@@ -476,6 +487,7 @@ async def register_coach(
             display_name=payload.display_name,
             timezone=payload.timezone,
             country_code=payload.country_code,
+            skills=payload.custom_values,
         )
         token.consumed_at = datetime.now(UTC)
         await db.commit()
@@ -489,7 +501,7 @@ async def register_coach(
 
 @router.post("/invitations/accept", response_model=UserResponse)
 async def accept_invitation(
-    payload: CoachInvitationTokenIn,
+    payload: InvitationAcceptIn,
     request: Request,
     current_user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db_session),
@@ -505,7 +517,7 @@ async def accept_invitation(
     role = token.role or MemberRole.COACH.value
     await require_seat(db, organization, role, counting_invite=True)
     membership = await join_organization(
-        db, user=current_user, organization=organization, role=role
+        db, user=current_user, organization=organization, role=role, skills=payload.custom_values
     )
     membership.last_used_at = datetime.now(UTC)
     token.consumed_at = datetime.now(UTC)

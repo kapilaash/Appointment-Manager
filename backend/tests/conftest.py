@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 # Register every model on Base.metadata so create_all builds the full schema.
 from app.auth import models as _auth_models  # noqa: F401
+from app.custom_fields import models as _custom_field_models  # noqa: F401
 from app.db.base import Base
 from app.db.rls import APP_ROLE, policy_statements, role_statements
 from app.insights import models as _insights_models  # noqa: F401

@@ -131,6 +131,13 @@ class Appointment(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampM
     # Only for status 'requested': when the held slot is released automatically.
     hold_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    # The client's answers as asked at booking time (label and value kept, so later edits to
+    # the questions don't change history).
+    custom_answers: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    # Set when an admin booked a coach who doesn't match: who, why, and what didn't match.
+    match_override: Mapped[dict | None] = mapped_column(JSONB)
     student: Mapped[Student | None] = relationship()
     instructor: Mapped["Instructor"] = relationship()
     __table_args__ = (

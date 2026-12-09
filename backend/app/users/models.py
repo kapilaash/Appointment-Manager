@@ -108,5 +108,9 @@ class Instructor(OrganizationScopedMixin, Base, UUIDPrimaryKeyMixin, TimestampMi
     country_code: Mapped[str | None] = mapped_column(String(2))
     meeting_url: Mapped[str | None] = mapped_column(Text)
     is_available_for_booking: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Answers to the organisation's coach fields (skills), keyed by custom field id.
+    custom_values: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     user: Mapped["User"] = relationship("User", back_populates="instructor_profile")

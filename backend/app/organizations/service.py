@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from app.auth.models import AccountToken
+from app.custom_fields import service as custom_fields
 from app.organizations.models import (
     RESERVED_SLUGS,
     SLUG_PATTERN,
@@ -120,8 +121,12 @@ async def join_organization(
     display_name: str | None = None,
     timezone: str | None = None,
     country_code: str | None = None,
+    skills: dict[str, Any] | None = None,
 ) -> Membership:
-    """Give a person a role in an organisation (and a coach profile there, for coaches)."""
+    """Give a person a role in an organisation (and a coach profile there, for coaches).
+
+    ``skills``: the coach's answers to the organisation's sign-up questions (checked here).
+    """
     membership = await db.scalar(
         select(Membership).where(
             Membership.user_id == user.id, Membership.organization_id == organization.id
@@ -136,6 +141,7 @@ async def join_organization(
     await db.flush()
     if role == MemberRole.COACH.value:
         await bind_organization(db, organization.id)
+        clean = await custom_fields.clean_signup_values(db, skills) if skills is not None else {}
         profile = await db.scalar(select(Instructor).where(Instructor.user_id == user.id))
         if profile is None:
             db.add(
@@ -145,9 +151,12 @@ async def join_organization(
                     timezone=timezone or organization.timezone,
                     country_code=country_code or organization.country_code,
                     is_available_for_booking=True,
+                    custom_values=clean,
                 )
             )
             await db.flush()
+        elif clean:
+            profile.custom_values = {**(profile.custom_values or {}), **clean}
     return membership
 
 

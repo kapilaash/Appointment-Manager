@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -41,9 +41,16 @@ class CoachInvitationOut(BaseModel):
     role: str
     # Existing accounts sign in and accept instead of registering again.
     account_exists: bool
+    # Skill questions the organisation asks new coaches (empty for admins).
+    signup_fields: list[dict[str, Any]] = []
 
 
-class CoachRegistrationIn(CoachInvitationTokenIn):
+class InvitationAcceptIn(CoachInvitationTokenIn):
+    # Answers to the organisation's sign-up skill questions, keyed by field id.
+    custom_values: dict[str, Any] | None = Field(default=None, max_length=60)
+
+
+class CoachRegistrationIn(InvitationAcceptIn):
     full_name: str = Field(min_length=1, max_length=150)
     display_name: str = Field(min_length=1, max_length=150)
     country_code: str = Field(pattern=r"^[A-Z]{2}$")

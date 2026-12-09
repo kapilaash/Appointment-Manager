@@ -17,6 +17,7 @@ TENANT_TABLES = (
     "booking_access_tokens",
     "change_requests",
     "academy_settings",
+    "custom_fields",
 )
 # Account-level rows (no organisation) are allowed in these tables.
 OPTIONAL_TENANT_TABLES = ("outbox_events", "notification_events", "notifications")
