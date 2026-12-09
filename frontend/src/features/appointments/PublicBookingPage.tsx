@@ -1,9 +1,10 @@
-import { Crown } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { BookingPage } from './BookingPage';
 import { usePublicBookingSettingsQuery } from './api';
 import { PRODUCT_NAME } from '../../lib/brand';
 import { wordsFrom } from '../organization/terms';
+import { brandStyle } from '../organization/branding';
+import { OrganizationMark } from '../organization/OrganizationMark';
 import { LegalLinks } from '../legal/TermsCheckbox';
 
 /** An organisation's public booking page: /<web-name>/book (older /book-demo links open the first one). */
@@ -30,12 +31,13 @@ export function PublicBookingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
+    <main
+      style={brandStyle(settings.data?.organization.branding?.brand_color)}
+      className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12"
+    >
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-on-accent">
-            <Crown size={20} aria-hidden="true" />
-          </span>
+          <OrganizationMark branding={settings.data?.organization.branding} name={organizationName} />
           <div>
             <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">{organizationName ?? ' '}</p>
             <h1 className="text-lg font-semibold text-heading">Book {w.aSession}</h1>

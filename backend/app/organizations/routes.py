@@ -1,5 +1,7 @@
 """An organisation's own page for its admins: details, plan, seat usage and seat requests."""
 
+import base64
+import binascii
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -72,6 +74,7 @@ async def organization_out(db: AsyncSession, organization: Organization) -> dict
         "reference_prefix": organization.reference_prefix,
         "booking_url": f"{settings.FRONTEND_URL.rstrip('/')}/{organization.slug}/book",
         "terms": organization.terms,
+        "branding": organization.branding,
         "plan": plan_out(organization.plan),
         "extra_admins": organization.extra_admins,
         "extra_coaches": organization.extra_coaches,
@@ -307,3 +310,78 @@ async def getting_started(
         "notifications_on": bool(devices),
         "first_booking": bool(bookings),
     }
+
+
+# --- Branding
+
+
+class BrandingIn(BaseModel):
+    brand_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class LogoIn(BaseModel):
+    # A data URL from the browser, e.g. "data:image/png;base64,...". The page resizes the image
+    # first, so it is small.
+    data_url: str = Field(max_length=400_000)
+
+
+LOGO_MAX_BYTES = 256 * 1024
+# Only plain images (never SVG, which can carry scripts). Checked by content, not by name.
+LOGO_SIGNATURES = {
+    "image/png": (b"\x89PNG\r\n\x1a\n",),
+    "image/jpeg": (b"\xff\xd8\xff",),
+    "image/webp": (b"RIFF",),
+}
+
+
+def _logo_from_data_url(data_url: str) -> tuple[bytes, str]:
+    header, _, encoded = data_url.partition(",")
+    content_type = header.removeprefix("data:").removesuffix(";base64")
+    if content_type not in LOGO_SIGNATURES or not header.endswith(";base64"):
+        raise HTTPException(422, "Use a PNG, JPEG or WebP image")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(422, "The image couldn't be read") from exc
+    if len(content) > LOGO_MAX_BYTES:
+        raise HTTPException(422, "Use an image under 256 KB")
+    if not content.startswith(LOGO_SIGNATURES[content_type]) or (
+        content_type == "image/webp" and content[8:12] != b"WEBP"
+    ):
+        raise HTTPException(422, "The file doesn't look like that kind of image")
+    return content, content_type
+
+
+@router.put("/branding")
+async def update_branding(
+    data: BrandingIn,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    organization = await _organization(db, user)
+    organization.brand_color = data.brand_color.lower() if data.brand_color else None
+    await db.commit()
+    return organization.branding
+
+
+@router.put("/logo")
+async def upload_logo(
+    data: LogoIn, user: User = Depends(require_admin), db: AsyncSession = Depends(get_db_session)
+) -> dict:
+    organization = await _organization(db, user)
+    organization.logo, organization.logo_type = _logo_from_data_url(data.data_url)
+    organization.logo_updated_at = datetime.now(UTC)
+    await db.commit()
+    return organization.branding
+
+
+@router.delete("/logo")
+async def remove_logo(
+    user: User = Depends(require_admin), db: AsyncSession = Depends(get_db_session)
+) -> dict:
+    organization = await _organization(db, user)
+    organization.logo = None
+    organization.logo_type = None
+    organization.logo_updated_at = None
+    await db.commit()
+    return organization.branding

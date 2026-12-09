@@ -82,7 +82,10 @@ Work through these one at a time, each in tested commits merged to local `main`:
 9. ✅ **Attendance / no-shows** (done 2026-12-09): Appointments → Attended / Didn’t come after a
    booking ends (correctable); new status `no_show`; per-person numbers on the admin dashboard
    (`/api/v1/team-numbers`); counted in owner Insights as `booking.attended` / `booking.no_show`.
-10. **Organisation branding** on the booking page (logo, colour).
+10. ✅ **Organisation branding** (done 2026-12-09): Organisation & plan → Your booking page’s look
+    (logo resized in the browser to 256 px, PNG/JPEG/WebP only, checked by content; brand colour
+    with automatic readable text colour). Used on the public booking and status pages (light
+    themes; dark theme keeps its own colours).
 11. **Google Calendar sync** for staff.
 
 Decided against: Tamil/Hindi interface (owner: not needed for these users).

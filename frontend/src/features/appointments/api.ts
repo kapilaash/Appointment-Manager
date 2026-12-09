@@ -1,5 +1,6 @@
 import { api } from '../../app/store/api';
 import type { MatchOverride, StoredAnswer } from '../fields/api';
+import type { Branding } from '../organization/branding';
 import type { Terms } from '../organization/terms';
 import type { PushSubscriptionBody } from '../../lib/pwa';
 import type { ChangeRequestType, PendingReceipt } from '../requests/api';
@@ -72,6 +73,7 @@ export type PublicBookingSettings = {
     timezone: string;
     country_code: string | null;
     terms?: Partial<Terms>;
+    branding?: Branding;
   };
   demo_duration_minutes: number;
   request_hold_hours: number;
@@ -83,6 +85,7 @@ export type BookingStatus = {
   reference: string;
   organization_name: string;
   terms?: Partial<Terms> | null;
+  branding?: Branding | null;
   status: AppointmentStatus;
   next_steps: string;
   starts_at: string;

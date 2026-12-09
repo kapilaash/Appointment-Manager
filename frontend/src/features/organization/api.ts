@@ -1,3 +1,4 @@
+import type { Branding } from './branding';
 import type { Terms } from './terms';
 import { api } from '../../app/store/api';
 import type { OrganizationStatus } from '../auth/api';
@@ -45,6 +46,7 @@ export type OrganizationDetails = {
   current_period_end: string | null;
   created_at: string;
   terms?: Partial<Terms>;
+  branding?: Branding;
 };
 export type SeatRequest = {
   id: string;
@@ -102,6 +104,18 @@ export const organizationApi = api.injectEndpoints({
       // The words also live on the signed-in person's organisation summary.
       invalidatesTags: ['Organization', 'Dashboard', 'Auth'],
     }),
+    updateBranding: build.mutation<Branding, { brand_color: string | null }>({
+      query: (body) => ({ url: '/organization/branding', method: 'PUT', body }),
+      invalidatesTags: ['Organization'],
+    }),
+    uploadLogo: build.mutation<Branding, { data_url: string }>({
+      query: (body) => ({ url: '/organization/logo', method: 'PUT', body }),
+      invalidatesTags: ['Organization'],
+    }),
+    removeLogo: build.mutation<Branding, void>({
+      query: () => ({ url: '/organization/logo', method: 'DELETE' }),
+      invalidatesTags: ['Organization'],
+    }),
     gettingStarted: build.query<
       {
         staff_added: boolean;
@@ -156,6 +170,9 @@ export const {
   useMyOrganizationQuery,
   useUpdateOrganizationMutation,
   useGettingStartedQuery,
+  useUpdateBrandingMutation,
+  useUploadLogoMutation,
+  useRemoveLogoMutation,
   useSeatRequestsQuery,
   useRequestSeatsMutation,
   useWithdrawSeatRequestMutation,

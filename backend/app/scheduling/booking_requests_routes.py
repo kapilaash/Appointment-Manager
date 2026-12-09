@@ -145,6 +145,7 @@ async def public_booking_status(
         "reference": appointment.reference,
         "organization_name": organization.name if organization else "",
         "terms": organization.terms if organization else None,
+        "branding": organization.branding if organization else None,
         "status": status,
         "next_steps": next_steps(
             status,

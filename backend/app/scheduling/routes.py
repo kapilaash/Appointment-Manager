@@ -839,6 +839,7 @@ async def public_booking_settings(
             "timezone": org.timezone,
             "country_code": org.country_code,
             "terms": org.terms,
+            "branding": org.branding,
         },
         "demo_duration_minutes": config["demo_duration_minutes"],
         "request_hold_hours": config["request_hold_hours"],

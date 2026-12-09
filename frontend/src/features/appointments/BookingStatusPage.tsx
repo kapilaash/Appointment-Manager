@@ -1,14 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import {
-  CalendarPlus,
-  CheckCircle2,
-  Clock3,
-  Crown,
-  ExternalLink,
-  Hourglass,
-  MessageCircle,
-  XCircle,
-} from 'lucide-react';
+import { CalendarPlus, CheckCircle2, Clock3, ExternalLink, Hourglass, MessageCircle, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -22,6 +13,8 @@ import { EraseMyDetails } from './EraseMyDetails';
 import { FollowBooking } from './FollowBooking';
 import { PRODUCT_NAME } from '../../lib/brand';
 import { wordsFrom } from '../organization/terms';
+import { brandStyle } from '../organization/branding';
+import { OrganizationMark } from '../organization/OrganizationMark';
 
 const STATUS_VIEW: Record<AppointmentStatus, { label: string; tone: string; icon: typeof Clock3 }> = {
   requested: { label: 'Waiting for confirmation', tone: 'bg-warning-100 text-warning-900', icon: Hourglass },
@@ -72,12 +65,13 @@ export function BookingStatusPage() {
     : '';
 
   return (
-    <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
+    <main
+      style={brandStyle(booking?.branding?.brand_color)}
+      className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12"
+    >
       <div className="mx-auto max-w-xl">
         <header className="mb-8 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-on-accent">
-            <Crown size={20} aria-hidden="true" />
-          </span>
+          <OrganizationMark branding={booking?.branding} name={booking?.organization_name} />
           <div>
             <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">
               {booking?.organization_name || PRODUCT_NAME}

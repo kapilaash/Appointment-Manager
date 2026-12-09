@@ -16,6 +16,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from redis.exceptions import RedisError
 from sqlalchemy import func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.auth import google, verification
 from app.auth.dependencies import get_authenticated_user
@@ -457,3 +458,24 @@ async def _google_invitation(
     redirect = _back_to_app("/")
     await _sign_in(redirect, user, db)
     return redirect
+
+
+@router.get("/public/organizations/{slug}/logo")
+async def organization_logo(slug: str, db: AsyncSession = Depends(get_db_session)) -> Response:
+    """An active organisation's logo, for its booking pages. Cached; the URL changes on upload."""
+    found = await db.scalar(
+        select(Organization)
+        .options(undefer(Organization.logo))
+        .where(Organization.slug == slug, Organization.status == OrganizationStatus.ACTIVE.value)
+    )
+    if found is None or not found.logo or not found.logo_type:
+        raise HTTPException(404, "No logo")
+    return Response(
+        content=found.logo,
+        media_type=found.logo_type,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'",
+        },
+    )

@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -22,7 +23,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 from sqlalchemy.schema import conv
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -114,10 +115,25 @@ class Organization(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     session_term_plural: Mapped[str] = mapped_column(
         String(40), nullable=False, default="Appointments"
     )
+    # Branding on the public booking pages: a colour (#RRGGBB) and a small logo image.
+    brand_color: Mapped[str | None] = mapped_column(String(7))
+    # Loaded only when the logo itself is requested (it can be up to 256 KB).
+    logo: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    logo_type: Mapped[str | None] = mapped_column(String(20))
+    logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Which version of the terms the registering admin accepted, and when.
     terms_version: Mapped[str | None] = mapped_column(String(20))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     plan: Mapped[Plan] = relationship(lazy="joined")
+
+    @property
+    def branding(self) -> dict[str, str | None]:
+        """What the public booking pages need: colour and a cache-safe logo address."""
+        logo_url = None
+        if self.logo_updated_at:
+            version = int(self.logo_updated_at.timestamp())
+            logo_url = f"/api/v1/public/organizations/{self.slug}/logo?v={version}"
+        return {"brand_color": self.brand_color, "logo_url": logo_url}
 
     @property
     def terms(self) -> dict[str, str]:

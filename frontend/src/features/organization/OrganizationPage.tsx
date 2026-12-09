@@ -10,6 +10,7 @@ import { whatsappShareLink } from '../../lib/whatsapp';
 import { useMeQuery } from '../auth/api';
 import { BillingCard } from './BillingCard';
 import { WordsCard } from './WordsCard';
+import { BrandingCard } from './BrandingCard';
 import { DataCard } from './DataCard';
 import {
   formatPrice,
@@ -365,6 +366,7 @@ export function OrganizationPage() {
             <>
               <Seats organization={data} />
               <WordsCard organization={data} />
+              <BrandingCard organization={data} />
               <BillingCard organization={data} />
               <Details organization={data} />
               <DataCard />
