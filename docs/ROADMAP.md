@@ -33,6 +33,9 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Data isolation | Shared PostgreSQL database, `organization_id` on every organisation-owned row, enforced by row-level security in the database as well as in code | Engineering |
 | GitHub | Work stays local unless the owner asks to push | Owner, 2026-11-30 |
 | Hosting | One Oracle Cloud Always Free VM runs everything (Docker Compose) | Owner, 2026-11 |
+| Owner Insights | Counts only (no client details); permanent daily counts per organisation, never cleaned up | Owner, 2026-12-08 |
+| Coach skills & matching | Each organisation defines its own fields (no code per industry); bookings show only matching coaches; admins may override with a warning, recorded | Owner, 2026-12-08 |
+| Automatic WhatsApp (Business Platform) | Later, as a Premium feature, once organisations pay | Owner, 2026-12-08 |
 
 ## Progress
 
@@ -43,15 +46,29 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Works without email: installable app, push, bell, client booking requests, WhatsApp follow-up | Done (on GitHub, `2cee29d`) |
 | Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Done (local `main`) |
 | Registration (Google or emailed code), owner console, seats and seat requests, Razorpay billing, all screens | Done (local `main`): 83 backend tests, 11 browser tests, 84 screenshot/accessibility checks pass |
+| Owner Insights: bookings made/confirmed/cancelled/rescheduled/declined/expired, emails and push per organisation and day, trends, CSV | Done (local `main`): 87 backend tests, 11 browser tests, 91 screenshot/accessibility checks pass |
+| Coach skills & custom fields (organisation-defined fields, matching, override) | Next (approved 2026-12-08) |
 | Oracle server (private mode, backups to Object Storage, uptime alerts) | Waiting for the owner to create the server |
-| Coach skills and matching, Google/Outlook calendar sync, video links | Later |
+| Google/Outlook calendar sync, video links, automatic WhatsApp (Premium) | Later |
 
 ## Next
 
-1. Owner: create your platform owner account and the credentials below.
-2. Push to GitHub when you're ready (CI now also runs the organisation journey).
-3. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
-4. Later: coach skills and matching, calendar sync, video links.
+1. **Coach skills & custom fields** (approved plan):
+   - Admins build their own fields in Settings: text, long text, number, date, yes/no,
+     one choice, several choices. Each field says who answers it (coach profile, client
+     booking, staff sign-up), whether it is required, who may edit it (coach or admin only).
+   - Matching rules: within range, at most, at least, includes, info only.
+   - Public and admin booking show only matching coaches; admins may override with a
+     warning, recorded on the booking.
+   - Answers are validated on the server, snapshotted on each booking; fields are archived,
+     never deleted; choice options keep permanent ids; about 30 fields per organisation.
+   - Starter templates: Chess academy, School/tuition, Music, Sports/fitness, Blank.
+   - Build order: field builder + coach skills + admin matching; client questions + public
+     matching; templates + answers on appointments; sign-up questions; tests/screenshots.
+2. Owner: create your platform owner account and the credentials below.
+3. Push to GitHub when you're ready (CI also runs the organisation journey).
+4. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
+5. Later: calendar sync, video links, automatic WhatsApp messages (Premium).
 
 ## Reminders for the owner
 

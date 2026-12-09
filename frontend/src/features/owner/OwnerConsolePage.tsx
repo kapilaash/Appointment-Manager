@@ -15,6 +15,7 @@ import {
   useOwnerSeatRequestsQuery,
   useOwnerUpdatePlanMutation,
 } from './api';
+import { OwnerInsightsPage } from './OwnerInsightsPage';
 import { OwnerOrganizations } from './OwnerOrganizations';
 
 /** The platform owner's console; the section comes from the address (/owner/...). */
@@ -24,6 +25,7 @@ export function OwnerConsolePage() {
   if (pathname.startsWith('/owner/seat-requests')) return <SeatRequests />;
   if (pathname.startsWith('/owner/plans')) return <Plans />;
   if (pathname.startsWith('/owner/audit')) return <Audit />;
+  if (pathname.startsWith('/owner/insights')) return <OwnerInsightsPage />;
   return <Overview />;
 }
 
@@ -86,12 +88,16 @@ function Overview() {
         />
         <Stat label="Premium organisations" value={data?.premium_organizations} icon={Crown} />
         <Stat label="People" value={data?.people} icon={Users} />
-        <Stat label="Bookings (all organisations)" value={data?.bookings} icon={Check} />
+        <Stat label="Bookings (all organisations)" value={data?.bookings} icon={Check} to="/owner/insights" />
       </div>
       <Card className="p-5 text-sm leading-6 text-neutral-600">
         <p>
-          You see organisations, their admins and counts. You never see another organisation’s clients or bookings: the
-          database itself keeps each organisation’s data separate. Every action you take here is recorded in the{' '}
+          See bookings, cancellations, reschedules and emails per organisation in{' '}
+          <Link to="/owner/insights" className="font-semibold text-accent-700 underline underline-offset-2">
+            Insights
+          </Link>
+          . You see organisations, their admins and counts. You never see another organisation’s clients or bookings:
+          the database itself keeps each organisation’s data separate. Every action you take here is recorded in the{' '}
           <Link to="/owner/audit" className="font-semibold text-accent-700 underline underline-offset-2">
             audit log
           </Link>

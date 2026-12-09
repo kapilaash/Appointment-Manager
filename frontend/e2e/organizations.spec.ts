@@ -89,6 +89,21 @@ test('an organisation registers, waits for approval, opens its booking page, and
   await expect(founder.getByText(/no free admin seats/)).toBeVisible();
   await signOut(founder);
 
+  // --- The owner sees the organisation in Insights (counts only) and can download them.
+  await owner.getByRole('link', { name: 'Insights', exact: true }).click();
+  await expect(owner.getByRole('heading', { name: 'Bookings made per day' })).toBeVisible({ timeout: 30_000 });
+  await owner.getByPlaceholder('Search').fill(orgName);
+  const row = owner.getByRole('row', { name: new RegExp(orgName) });
+  await expect(row).toBeVisible();
+  const [download] = await Promise.all([
+    owner.waitForEvent('download'),
+    owner.getByRole('link', { name: 'Download CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^infinity-scheduler-organisations-.*\.csv$/);
+  await row.getByRole('link', { name: orgName }).click();
+  await expect(owner.getByRole('heading', { name: orgName })).toBeVisible();
+  await expect(owner.getByText('Admins', { exact: true }).first()).toBeVisible();
+
   // --- Clean up: suspend, then delete the test organisation.
   await owner.getByRole('link', { name: 'Organisations', exact: true }).click();
   await owner.getByRole('tab', { name: 'Active' }).click();

@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarDays,
   CalendarPlus,
+  BarChart3,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
@@ -61,6 +62,7 @@ const adminLinks = [
 const ownerLinks = [
   { to: '/owner', label: 'Owner overview', icon: Gauge },
   { to: '/owner/organizations', label: 'Organisations', icon: Building2 },
+  { to: '/owner/insights', label: 'Insights', icon: BarChart3 },
   { to: '/owner/seat-requests', label: 'Seat requests', icon: Ticket },
   { to: '/owner/plans', label: 'Plans & prices', icon: Layers },
   { to: '/owner/audit', label: 'Audit log', icon: FileClock },
@@ -357,7 +359,7 @@ export function App() {
                   <NavLink
                     key={to}
                     to={to}
-                    end={to === '/'}
+                    end={to === '/' || to === '/owner'}
                     className={({ isActive }) =>
                       cn(
                         'group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600',

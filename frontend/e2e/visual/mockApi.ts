@@ -27,6 +27,111 @@ const admin = {
   ],
 };
 
+// The platform owner works outside any organisation.
+const owner = {
+  ...admin,
+  id: '00000000-0000-4000-8000-000000000009',
+  email: 'owner@example.com',
+  full_name: 'Kavin Raj',
+  role: null,
+  is_platform_owner: true,
+  organization: null,
+  organizations: [],
+};
+
+const METRIC_NAMES = [
+  'booking.created',
+  'booking.requested',
+  'booking.confirmed',
+  'booking.declined',
+  'booking.expired',
+  'booking.cancelled',
+  'booking.rescheduled',
+  'email.sent',
+  'email.failed',
+  'push.sent',
+  'push.failed',
+];
+const metricValues: Record<string, [number, number, number]> = {
+  'booking.created': [64, 51, 412],
+  'booking.requested': [38, 29, 187],
+  'booking.confirmed': [31, 22, 151],
+  'booking.declined': [4, 5, 21],
+  'booking.expired': [3, 2, 15],
+  'booking.cancelled': [11, 14, 96],
+  'booking.rescheduled': [7, 7, 40],
+  'email.sent': [286, 240, 1890],
+  'email.failed': [2, 0, 9],
+  'push.sent': [143, 98, 610],
+  'push.failed': [6, 3, 31],
+};
+const insightMetrics = Object.fromEntries(
+  METRIC_NAMES.map((name) => {
+    const [current, previous, allTime] = metricValues[name] ?? [0, 0, 0];
+    return [name, { current, previous, all_time: allTime }];
+  }),
+);
+const insightSeries = {
+  granularity: 'day',
+  points: Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(Date.UTC(2026, 1, 9 + index));
+    const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
+    return {
+      start: day.toISOString().slice(0, 10),
+      bookings_made: (weekend ? 6 : 2) + ((index * 7) % 5),
+      cancelled: index % 3 === 0 ? 1 : 0,
+      rescheduled: index % 4 === 0 ? 1 : 0,
+      emails_sent: 6 + ((index * 5) % 9),
+    };
+  }),
+};
+const insightOrganizations = [
+  {
+    id: 'org-1',
+    name: 'Thirumal Chess Academy',
+    slug: 'thirumal-chess-academy',
+    status: 'active',
+    plan: 'Free',
+    created_at: '2025-11-02T10:00:00Z',
+    admins: 1,
+    coaches: 9,
+    clients: 142,
+    bookings: 520,
+    last_booking_at: '2026-03-10T07:12:00Z',
+  },
+  {
+    id: 'org-2',
+    name: 'Bright Minds Tutoring',
+    slug: 'bright-minds',
+    status: 'active',
+    plan: 'Premium',
+    created_at: '2026-01-15T10:00:00Z',
+    admins: 2,
+    coaches: 14,
+    clients: 61,
+    bookings: 79,
+    last_booking_at: '2026-03-09T15:40:00Z',
+  },
+  {
+    id: 'org-3',
+    name: 'Raga Music School',
+    slug: 'raga-music',
+    status: 'pending',
+    plan: 'Free',
+    created_at: '2026-03-09T08:00:00Z',
+    admins: 1,
+    coaches: 0,
+    clients: 0,
+    bookings: 0,
+    last_booking_at: null,
+  },
+].map((row, index) => ({
+  ...row,
+  period: Object.fromEntries(
+    METRIC_NAMES.map((name) => [name, Math.round((metricValues[name]?.[0] ?? 0) * [0.7, 0.3, 0][index]!)]),
+  ),
+}));
+
 const coaches = [
   {
     id: 'c1',
@@ -229,14 +334,29 @@ function respond(route: Route, body: unknown, status = 200) {
 }
 
 /** Route every /api/v1 call to fixture data. Pass signedIn=false to see the sign-in page. */
-export async function mockApi(page: Page, { signedIn = true }: { signedIn?: boolean } = {}) {
+export async function mockApi(
+  page: Page,
+  { signedIn = true, asOwner = false }: { signedIn?: boolean; asOwner?: boolean } = {},
+) {
   await page.clock.setFixedTime(FROZEN_NOW);
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const method = route.request().method();
     if (path === '/auth/me')
-      return signedIn ? respond(route, admin) : respond(route, { detail: 'Not authenticated' }, 401);
+      return signedIn ? respond(route, asOwner ? owner : admin) : respond(route, { detail: 'Not authenticated' }, 401);
+    if (path === '/platform/insights')
+      return respond(route, {
+        period: { days: 30, start: '2026-02-09', end: '2026-03-10', timezone: 'Asia/Kolkata' },
+        counting_since: '2025-11-02',
+        organizations: { pending: 1, active: 2, suspended: 0, declined: 0 },
+        people: { accounts: 31, admins: 4, coaches: 23, clients: 203 },
+        bookings_now: { total: 599, waiting_for_approval: 3, upcoming: 27 },
+        email: { today: 12, daily_limit: 500 },
+        metrics: insightMetrics,
+        series: insightSeries,
+      });
+    if (path === '/platform/insights/organizations') return respond(route, insightOrganizations);
     if (path === '/auth/me/security')
       return respond(route, {
         mfa_enabled: false,

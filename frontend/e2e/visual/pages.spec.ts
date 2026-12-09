@@ -19,12 +19,13 @@ const pages = [
   { name: 'organization', path: '/organization', ready: 'Your booking page' },
   { name: 'register', path: '/register', ready: 'Email me a code' },
   { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for the academy' },
+  { name: 'owner-insights', path: '/owner/insights', ready: 'Bookings made per day', asOwner: true },
 ] as const;
 const themes = ['light', 'classic', 'dark'] as const;
 
-async function open(page: Page, path: string, ready: string, theme: string) {
+async function open(page: Page, path: string, ready: string, theme: string, asOwner = false) {
   await page.addInitScript((value) => window.localStorage.setItem('thirumal-theme', value), theme);
-  await mockApi(page);
+  await mockApi(page, { asOwner });
   await page.goto(path);
   // A cold dev server compiles each lazily loaded page on first visit.
   await expect(page.getByText(ready, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
@@ -35,13 +36,13 @@ async function open(page: Page, path: string, ready: string, theme: string) {
 // Compile every page once before measuring anything, so a cold dev server cannot time out a check.
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(240_000);
-  const page = await browser.newPage();
-  await mockApi(page);
-  for (const { path, ready } of pages) {
+  for (const { path, ready, ...options } of pages) {
+    const page = await browser.newPage();
+    await mockApi(page, { asOwner: 'asOwner' in options });
     await page.goto(path);
     await expect(page.getByText(ready, { exact: false }).first()).toBeVisible({ timeout: 120_000 });
+    await page.close();
   }
-  await page.close();
 });
 
 async function seriousViolations(page: Page) {
@@ -55,25 +56,26 @@ async function seriousViolations(page: Page) {
 }
 
 for (const theme of themes) {
-  for (const { name, path, ready } of pages) {
+  for (const { name, path, ready, ...options } of pages) {
+    const asOwner = 'asOwner' in options;
     test(`${name} looks right (${theme})`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 860 });
-      await open(page, path, ready, theme);
+      await open(page, path, ready, theme, asOwner);
       await expect(page).toHaveScreenshot(`${name}-${theme}-desktop.png`, { fullPage: true });
     });
 
     test(`${name} is accessible (${theme})`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 860 });
-      await open(page, path, ready, theme);
+      await open(page, path, ready, theme, asOwner);
       expect(await seriousViolations(page)).toEqual([]);
     });
   }
 }
 
-for (const { name, path, ready } of pages) {
+for (const { name, path, ready, ...options } of pages) {
   test(`${name} fits a phone screen`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, path, ready, 'light');
+    await open(page, path, ready, 'light', 'asOwner' in options);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expect(page).toHaveScreenshot(`${name}-light-mobile.png`, { fullPage: true });
   });

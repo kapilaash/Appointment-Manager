@@ -40,6 +40,65 @@ export type Overview = {
   bookings: number;
 };
 
+export const METRICS = [
+  'booking.created',
+  'booking.requested',
+  'booking.confirmed',
+  'booking.declined',
+  'booking.expired',
+  'booking.cancelled',
+  'booking.rescheduled',
+  'email.sent',
+  'email.failed',
+  'push.sent',
+  'push.failed',
+] as const;
+export type Metric = (typeof METRICS)[number];
+export type MetricValues = { current: number; previous: number; all_time: number };
+export type SeriesPoint = {
+  start: string;
+  bookings_made: number;
+  cancelled: number;
+  rescheduled: number;
+  emails_sent: number;
+};
+export type Series = { granularity: 'day' | 'month'; points: SeriesPoint[] };
+export type PeopleCounts = {
+  admins: number;
+  coaches: number;
+  clients: number;
+  bookings: number;
+  last_booking_at: string | null;
+};
+export type PlatformInsights = {
+  period: { days: number; start: string; end: string; timezone: string };
+  counting_since: string | null;
+  organizations: Record<OrganizationStatus, number>;
+  people: { accounts: number; admins: number; coaches: number; clients: number };
+  bookings_now: { total: number; waiting_for_approval: number; upcoming: number };
+  email: { today: number; daily_limit: number };
+  metrics: Record<Metric, MetricValues>;
+  series: Series;
+};
+export type OrganizationInsightRow = PeopleCounts & {
+  id: string;
+  name: string;
+  slug: string;
+  status: OrganizationStatus;
+  plan: string;
+  created_at: string;
+  period: Record<Metric, number>;
+};
+export type OrganizationInsights = PeopleCounts & {
+  id: string;
+  name: string;
+  period: { days: number; start: string; end: string };
+  metrics: Record<Metric, MetricValues>;
+  series: Series;
+};
+export const insightsCsvUrl = (days: number) =>
+  `${import.meta.env.VITE_API_URL || '/api/v1'}/platform/insights/organizations.csv?days=${days}`;
+
 const tags = ['Owner'] as const;
 
 export const ownerApi = api.injectEndpoints({
@@ -107,6 +166,18 @@ export const ownerApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/platform/plans/${id}`, method: 'PUT', body }),
       invalidatesTags: [...tags],
     }),
+    ownerInsights: build.query<PlatformInsights, number>({
+      query: (days) => ({ url: '/platform/insights', params: { days } }),
+      providesTags: [...tags],
+    }),
+    ownerInsightRows: build.query<OrganizationInsightRow[], number>({
+      query: (days) => ({ url: '/platform/insights/organizations', params: { days } }),
+      providesTags: [...tags],
+    }),
+    ownerOrganizationInsights: build.query<OrganizationInsights, { id: string; days: number }>({
+      query: ({ id, days }) => ({ url: `/platform/insights/organizations/${id}`, params: { days } }),
+      providesTags: [...tags],
+    }),
     ownerAudit: build.query<AuditEntry[], { organization_id?: string } | void>({
       query: (params) => ({ url: '/platform/audit', params: params ?? {} }),
       providesTags: [...tags],
@@ -126,4 +197,7 @@ export const {
   useOwnerPlansQuery,
   useOwnerUpdatePlanMutation,
   useOwnerAuditQuery,
+  useOwnerInsightsQuery,
+  useOwnerInsightRowsQuery,
+  useOwnerOrganizationInsightsQuery,
 } = ownerApi;
