@@ -16,6 +16,8 @@ NUMBER_DEFAULTS: dict[str, int] = {
     # Reminders before a confirmed booking (hours before it starts; 0 = off).
     "reminder_first_hours": 24,
     "reminder_second_hours": 2,
+    # Clients may cancel or move a booking online until this many hours before it (0 = never).
+    "client_change_notice_hours": 24,
 }
 
 # Placeholders: {client} {date} {time} {coach} {reference}

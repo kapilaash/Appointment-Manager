@@ -40,7 +40,6 @@ import { usePendingChangeRequestCountQuery } from '../../features/requests/api';
 import { cn } from '../../lib/cn';
 import { Button } from '../ui/Button';
 import { PageSkeleton } from '../ui/Skeleton';
-import { ToastProvider } from '../ui/Toast';
 import { MobileWorkspaceNav } from './MobileWorkspaceNav';
 import { OfflineBanner } from './OfflineBanner';
 import { PRODUCT_NAME } from '../../lib/brand';
@@ -360,125 +359,123 @@ export function App() {
 
   return (
     <ThemeProvider userId={user.id} savedPreference={user.theme_preference} savedAt={auth.startedTimeStamp}>
-      <ToastProvider>
-        <div className="theme-canvas min-h-screen bg-neutral-50">
-          <OfflineBanner />
-          <a
-            href="#main-content"
-            className="sr-only z-50 rounded-md bg-surface p-3 text-accent-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:shadow-lg"
-          >
-            Skip to main content
-          </a>
-          <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col overflow-y-auto border-r border-neutral-200 bg-surface lg:flex">
-            <Link to="/" className="flex h-[76px] items-center gap-3 border-b border-neutral-100 px-6">
-              <span className="theme-brand-mark grid h-10 w-10 place-items-center rounded-xl bg-accent text-on-accent shadow-sm">
-                <Crown size={19} />
+      <div className="theme-canvas min-h-screen bg-neutral-50">
+        <OfflineBanner />
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-md bg-surface p-3 text-accent-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col overflow-y-auto border-r border-neutral-200 bg-surface lg:flex">
+          <Link to="/" className="flex h-[76px] items-center gap-3 border-b border-neutral-100 px-6">
+            <span className="theme-brand-mark grid h-10 w-10 place-items-center rounded-xl bg-accent text-on-accent shadow-sm">
+              <Crown size={19} />
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block text-sm font-semibold text-neutral-900">{PRODUCT_NAME}</span>
+              <span className="block truncate text-xs text-neutral-500">
+                {owner ? 'Platform owner' : user.organization?.name}
               </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block text-sm font-semibold text-neutral-900">{PRODUCT_NAME}</span>
-                <span className="block truncate text-xs text-neutral-500">
-                  {owner ? 'Platform owner' : user.organization?.name}
-                </span>
-              </span>
-            </Link>
-            <div className="px-4 pt-7">
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[.15em] text-neutral-500">Workspace</p>
-              <nav aria-label="Workspace pages" className="mt-3 space-y-1">
-                {links.map(({ to, label, icon: Icon, badge }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={to === '/' || to === '/owner'}
-                    className={({ isActive }) =>
-                      cn(
-                        'group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600',
-                        isActive
-                          ? 'bg-accent-50 text-accent-700'
-                          : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900',
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'absolute inset-y-2 left-0 w-1 rounded-full bg-accent transition-all duration-300',
-                            isActive ? 'opacity-100' : 'scale-y-0 opacity-0',
-                          )}
-                        />
-                        <Icon
-                          size={18}
-                          strokeWidth={1.8}
-                          className="transition-transform duration-150 group-hover:scale-110 motion-reduce:transform-none"
-                        />
-                        {label}
-                        {badge > 0 && (
-                          <span
-                            className="ml-auto rounded-full bg-warning-100 px-2 py-0.5 text-[11px] font-semibold text-warning-900"
-                            aria-label={`${badge} waiting`}
-                          >
-                            {badge}
-                          </span>
+            </span>
+          </Link>
+          <div className="px-4 pt-7">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-[.15em] text-neutral-500">Workspace</p>
+            <nav aria-label="Workspace pages" className="mt-3 space-y-1">
+              {links.map(({ to, label, icon: Icon, badge }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/' || to === '/owner'}
+                  className={({ isActive }) =>
+                    cn(
+                      'group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600',
+                      isActive
+                        ? 'bg-accent-50 text-accent-700'
+                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'absolute inset-y-2 left-0 w-1 rounded-full bg-accent transition-all duration-300',
+                          isActive ? 'opacity-100' : 'scale-y-0 opacity-0',
                         )}
-                      </>
-                    )}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-            <div className="mt-auto p-4">
-              <div className="rounded-xl bg-neutral-50 p-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-neutral-800">
-                  <CircleHelp size={17} className="text-accent-600" />
-                  Need a hand?
-                </div>
-                <p className="mt-1 text-xs leading-5 text-neutral-500">
-                  Step-by-step{' '}
-                  <Link to="/help" className="font-medium text-accent-700 underline-offset-2 hover:underline">
-                    workflow guides
-                  </Link>{' '}
-                  are always one click away.
-                </p>
-              </div>
-            </div>
-          </aside>
-          <div className="lg:pl-64">
-            <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-neutral-200 bg-surface/90 px-5 backdrop-blur-md sm:px-8">
-              <div>
-                <p className="max-w-[46vw] truncate text-xs text-neutral-500 sm:max-w-none">
-                  {owner ? `${PRODUCT_NAME} · owner console` : user.organization?.name}
-                </p>
-                <h1 className="mt-0.5 text-lg font-semibold text-neutral-900">{title}</h1>
-              </div>
-              <div className="flex items-center gap-2 sm:gap-3">
-                <NotificationBell />
-                <div className="hidden text-right sm:block">
-                  <p className="text-sm font-medium text-neutral-800">{user.full_name || user.email}</p>
-                  <p className="text-xs capitalize text-neutral-500">
-                    {owner
-                      ? 'Platform owner'
-                      : user.role === 'instructor'
-                        ? wordsFrom(user.organization?.terms).Staff
-                        : user.role}
-                  </p>
-                </div>
-                <AccountMenu user={user} onSignOut={() => void signOut()} />
-              </div>
-            </header>
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="mx-auto max-w-[1440px] px-4 pb-28 pt-7 outline-none sm:px-8 sm:pt-9 lg:pb-9"
-            >
-              <div key={location.pathname} className="page-enter">
-                <Outlet />
-              </div>
-            </main>
+                      />
+                      <Icon
+                        size={18}
+                        strokeWidth={1.8}
+                        className="transition-transform duration-150 group-hover:scale-110 motion-reduce:transform-none"
+                      />
+                      {label}
+                      {badge > 0 && (
+                        <span
+                          className="ml-auto rounded-full bg-warning-100 px-2 py-0.5 text-[11px] font-semibold text-warning-900"
+                          aria-label={`${badge} waiting`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
           </div>
-          <MobileWorkspaceNav links={links} />
+          <div className="mt-auto p-4">
+            <div className="rounded-xl bg-neutral-50 p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-neutral-800">
+                <CircleHelp size={17} className="text-accent-600" />
+                Need a hand?
+              </div>
+              <p className="mt-1 text-xs leading-5 text-neutral-500">
+                Step-by-step{' '}
+                <Link to="/help" className="font-medium text-accent-700 underline-offset-2 hover:underline">
+                  workflow guides
+                </Link>{' '}
+                are always one click away.
+              </p>
+            </div>
+          </div>
+        </aside>
+        <div className="lg:pl-64">
+          <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-neutral-200 bg-surface/90 px-5 backdrop-blur-md sm:px-8">
+            <div>
+              <p className="max-w-[46vw] truncate text-xs text-neutral-500 sm:max-w-none">
+                {owner ? `${PRODUCT_NAME} · owner console` : user.organization?.name}
+              </p>
+              <h1 className="mt-0.5 text-lg font-semibold text-neutral-900">{title}</h1>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <NotificationBell />
+              <div className="hidden text-right sm:block">
+                <p className="text-sm font-medium text-neutral-800">{user.full_name || user.email}</p>
+                <p className="text-xs capitalize text-neutral-500">
+                  {owner
+                    ? 'Platform owner'
+                    : user.role === 'instructor'
+                      ? wordsFrom(user.organization?.terms).Staff
+                      : user.role}
+                </p>
+              </div>
+              <AccountMenu user={user} onSignOut={() => void signOut()} />
+            </div>
+          </header>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto max-w-[1440px] px-4 pb-28 pt-7 outline-none sm:px-8 sm:pt-9 lg:pb-9"
+          >
+            <div key={location.pathname} className="page-enter">
+              <Outlet />
+            </div>
+          </main>
         </div>
-      </ToastProvider>
+        <MobileWorkspaceNav links={links} />
+      </div>
     </ThemeProvider>
   );
 }

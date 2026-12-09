@@ -147,3 +147,52 @@ test('visitors see the homepage at / and can reach sign-in and registration', as
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
 });
+
+test('a client moves and then cancels their own booking from the status link', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await signIn(admin, adminEmail, adminPassword);
+  await expect(admin.getByRole('navigation', { name: 'Workspace pages' })).toBeVisible({ timeout: 30_000 });
+  const unique = Date.now();
+  const coachContext = await browser.newContext();
+  const coachName = `Self-service Coach ${unique}`;
+  const userId = await createCoach(
+    admin,
+    adminContext,
+    coachContext,
+    `self-${unique}@example.com`,
+    coachName,
+    coachPassword,
+  );
+  const coachId = (
+    await api<{ id: string; user_id: string }[]>(admin.request, adminContext, 'GET', '/api/v1/instructors')
+  ).find((item) => item.user_id === userId)!.id;
+  await api(admin.request, adminContext, 'PUT', `/api/v1/instructors/${coachId}/availability`, {
+    rules: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      day_of_week: day,
+      start_local_time: '09:00',
+      end_local_time: '17:00',
+    })),
+  });
+  const client = await browser.newPage();
+  const { reference, statusUrl } = await requestDemo(client, coachId, `Self Client ${unique}`, 6);
+  await admin.goto('/requests');
+  const request = admin.getByRole('article', { name: `Booking request ${reference}` });
+  await expect(request).toBeVisible({ timeout: 30_000 });
+  await request.getByRole('button', { name: 'Confirm booking' }).click();
+  await expect(admin.getByText(`Confirmed ${reference}.`)).toBeVisible();
+  await client.goto(statusUrl);
+  await client.getByRole('button', { name: 'Move to another time' }).click();
+  await client
+    .getByRole('button', { name: /^\d{1,2}:\d{2}\s(?:AM|PM)$/i })
+    .last()
+    .click();
+  await client.getByRole('button', { name: 'Move to this time' }).click();
+  await expect(client.getByText(/Moved\./)).toBeVisible();
+  await client.getByRole('button', { name: /^Cancel demo class$/ }).click();
+  await client.getByRole('dialog').getByRole('button', { name: 'Cancel demo class' }).click();
+  await expect(client.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await deactivateUser(admin, adminContext, userId);
+  await Promise.all([adminContext.close(), coachContext.close(), client.close()]);
+});

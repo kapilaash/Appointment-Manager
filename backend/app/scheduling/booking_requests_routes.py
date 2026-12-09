@@ -1,17 +1,20 @@
 """Admins confirm or decline client booking requests; clients follow them via a private link."""
 
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import require_admin
 from app.core.config import settings
 from app.db.session import get_db_session
+from app.notifications import booking_texts
 from app.notifications.models import PushSubscription
 from app.notifications.push import push_enabled
 from app.organizations.access import coach_active
@@ -20,7 +23,13 @@ from app.organizations.terms import Terms, lower
 from app.scheduling import bookings, erasure
 from app.scheduling.academy_settings import load_academy_settings
 from app.scheduling.models import Appointment
-from app.scheduling.routes import _appointment_out, _enforce_public_rate_limit
+from app.scheduling.routes import (
+    _appointment_out,
+    _enforce_public_rate_limit,
+    _slots,
+    apply_cancel,
+    apply_reschedule,
+)
 from app.users.models import Instructor, User
 
 router = APIRouter(prefix="/api/v1", tags=["Booking requests"])
@@ -155,6 +164,7 @@ async def public_booking_status(
         "meeting_url": appointment.meeting_url if status == "confirmed" else None,
         "academy_contact_phone": academy["academy_contact_phone"] or None,
         "push_public_key": settings.VAPID_PUBLIC_KEY if push_enabled() else None,
+        **client_changes(appointment, academy),
     }
 
 
@@ -211,3 +221,117 @@ async def erase_my_details(
         return {"status": "already_deleted"}
     await erasure.erase_client(db, appointment.student)
     return {"status": "deleted"}
+
+
+# --- Clients changing their own booking from the status link
+
+
+def client_changes(appointment: Appointment, academy: dict) -> dict:
+    """Whether the client may still cancel or move this booking online, and until when."""
+    notice = int(academy["client_change_notice_hours"])
+    deadline = appointment.starts_at - timedelta(hours=notice)
+    open_status = appointment.status in ("requested", "confirmed")
+    allowed = bool(notice) and open_status and datetime.now(UTC) < deadline
+    return {
+        "can_cancel": allowed,
+        # A request isn't confirmed yet: it can be withdrawn, and booked again at another time.
+        "can_reschedule": allowed and appointment.status == "confirmed",
+        "change_deadline": deadline if notice and open_status else None,
+        "change_notice_hours": notice,
+    }
+
+
+async def _changeable(db: AsyncSession, token: str, *, reschedule: bool) -> Appointment:
+    appointment = await _with_student(db, (await _booking_for_token(db, token)).id)
+    rules = client_changes(appointment, await load_academy_settings(db))
+    if not (rules["can_reschedule"] if reschedule else rules["can_cancel"]):
+        raise HTTPException(
+            409,
+            "This booking can no longer be changed online. Please contact the organisation.",
+        )
+    return appointment
+
+
+class ClientCancelIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ClientRescheduleIn(BaseModel):
+    starts_at: datetime
+    reason: str | None = Field(default=None, max_length=500)
+
+
+def _client_reason(prefix: str, note: str | None) -> str:
+    note = (note or "").strip()
+    return f"{prefix}: {note}" if note else prefix
+
+
+@router.post("/public/bookings/cancel")
+async def client_cancel(
+    data: ClientCancelIn,
+    request: Request,
+    token: str = Header(alias="X-Booking-Token", min_length=20, max_length=200),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """The client cancels (or withdraws their request) before the notice deadline."""
+    await _enforce_public_rate_limit(request, scope="client-change", limit=10, window_seconds=3600)
+    appointment = await _changeable(db, token, reschedule=False)
+    reason = _client_reason("Cancelled by the client", data.reason)
+    if appointment.status == "requested":
+        # Withdrawing a request: free the held time and tell the admins.
+        appointment.status = "cancelled"
+        appointment.hold_expires_at = None
+        appointment.cancellation_reason = reason
+        bookings.queue_booking_event(db, booking_texts.CANCELLED, appointment, reason=reason)
+    else:
+        await apply_cancel(db, appointment, reason)
+    await db.commit()
+    return {"status": appointment.status}
+
+
+@router.get("/public/bookings/available-slots")
+async def client_reschedule_slots(
+    request: Request,
+    start_date: date,
+    end_date: date,
+    token: str = Header(alias="X-Booking-Token", min_length=20, max_length=200),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    """Free times with the same staff member and length, for moving this booking."""
+    await _enforce_public_rate_limit(request, scope="slots", limit=120, window_seconds=60)
+    if end_date < start_date or (end_date - start_date).days > 30:
+        raise HTTPException(422, "Date range must be between 0 and 30 days")
+    appointment = await _changeable(db, token, reschedule=True)
+    coach = await db.get(Instructor, appointment.instructor_id)
+    if coach is None:
+        raise HTTPException(409, "This booking can no longer be moved online")
+    duration = int((appointment.ends_at - appointment.starts_at).total_seconds() // 60)
+    notice = timedelta(hours=int((await load_academy_settings(db))["client_change_notice_hours"]))
+    slots = await _slots(db, coach, start_date, end_date, duration, appointment.id)
+    # Only times far enough ahead that the client could still change them again.
+    earliest = datetime.now(UTC) + notice
+    return {"timezone": coach.timezone, "slots": [slot for slot in slots if slot >= earliest]}
+
+
+@router.post("/public/bookings/reschedule")
+async def client_reschedule(
+    data: ClientRescheduleIn,
+    request: Request,
+    token: str = Header(alias="X-Booking-Token", min_length=20, max_length=200),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    """The client moves a confirmed booking to another free time before the deadline."""
+    await _enforce_public_rate_limit(request, scope="client-change", limit=10, window_seconds=3600)
+    appointment = await _changeable(db, token, reschedule=True)
+    notice = timedelta(hours=int((await load_academy_settings(db))["client_change_notice_hours"]))
+    if data.starts_at.tzinfo is None or data.starts_at.astimezone(UTC) < datetime.now(UTC) + notice:
+        raise HTTPException(422, "Choose a time further ahead")
+    await apply_reschedule(
+        db, appointment, data.starts_at, _client_reason("Moved by the client", data.reason)
+    )
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "That time was just taken. Choose another.") from exc
+    return {"status": appointment.status, "starts_at": appointment.starts_at}

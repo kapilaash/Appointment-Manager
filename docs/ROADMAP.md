@@ -77,7 +77,8 @@ Work through these one at a time, each in tested commits merged to local `main`:
 7. ✅ **Reminders before a booking** (done 2026-12-09): Settings → first/second reminder (default
    24 h and 2 h; 0 = off); bell + push to the staff member, push + email to the client; skipped
    for bookings made inside the window; reset when rescheduled (`app/scheduling/reminders.py`).
-8. **Clients cancel or reschedule from their status link** within a notice period.
+8. ✅ **Clients cancel or reschedule from their status link** (done 2026-12-09) until the
+   notice period in Settings (default 24 h; 0 = never); requests can be withdrawn.
 9. **Attendance / no-shows** after a class, per-staff numbers in Insights.
 10. **Organisation branding** on the booking page (logo, colour).
 11. **Google Calendar sync** for staff.

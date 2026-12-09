@@ -238,6 +238,7 @@ class AcademySettingsIn(BaseModel):
     # Reminders before a booking, in hours (0 switches one off).
     reminder_first_hours: int | None = Field(default=None, ge=0, le=168)
     reminder_second_hours: int | None = Field(default=None, ge=0, le=168)
+    client_change_notice_hours: int | None = Field(default=None, ge=0, le=336)
     academy_contact_phone: str | None = Field(default=None, max_length=40)
     whatsapp_confirm_template: str | None = Field(default=None, min_length=10, max_length=500)
     whatsapp_decline_template: str | None = Field(default=None, min_length=10, max_length=500)

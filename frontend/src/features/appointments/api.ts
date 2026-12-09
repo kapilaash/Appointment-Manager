@@ -87,6 +87,11 @@ export type BookingStatus = {
   meeting_url: string | null;
   academy_contact_phone: string | null;
   push_public_key: string | null;
+  /** The client may still cancel / move it online until change_deadline. */
+  can_cancel?: boolean;
+  can_reschedule?: boolean;
+  change_deadline?: string | null;
+  change_notice_hours?: number;
 };
 export type AcademySettings = {
   demo_duration_minutes: number;
@@ -97,6 +102,8 @@ export type AcademySettings = {
   /** Reminders before a booking, in hours (0 = off). */
   reminder_first_hours: number;
   reminder_second_hours: number;
+  /** Clients may cancel or move a booking online until this many hours before it (0 = never). */
+  client_change_notice_hours: number;
   /** Shown to clients on their status page; international format. */
   academy_contact_phone: string;
   /** Placeholders: {client} {date} {time} {coach} {reference} */
@@ -165,6 +172,34 @@ export const appointmentApi = api.injectEndpoints({
     bookingStatus: build.query<BookingStatus, string>({
       query: (token) => ({ url: '/public/bookings/status', headers: { 'X-Booking-Token': token } }),
       providesTags: ['Appointment'],
+    }),
+    clientCancelBooking: build.mutation<{ status: string }, { token: string; reason?: string }>({
+      query: ({ token, reason }) => ({
+        url: '/public/bookings/cancel',
+        method: 'POST',
+        body: { reason: reason || null },
+        headers: { 'X-Booking-Token': token },
+      }),
+      invalidatesTags: ['Appointment'],
+    }),
+    clientRescheduleSlots: build.query<
+      { timezone: string; slots: string[] },
+      { token: string; start: string; end: string }
+    >({
+      query: ({ token, start, end }) => ({
+        url: '/public/bookings/available-slots',
+        params: { start_date: start, end_date: end },
+        headers: { 'X-Booking-Token': token },
+      }),
+    }),
+    clientRescheduleBooking: build.mutation<{ status: string }, { token: string; starts_at: string }>({
+      query: ({ token, starts_at }) => ({
+        url: '/public/bookings/reschedule',
+        method: 'POST',
+        body: { starts_at },
+        headers: { 'X-Booking-Token': token },
+      }),
+      invalidatesTags: ['Appointment'],
     }),
     followBookingOnDevice: build.mutation<void, { token: string; subscription: PushSubscriptionBody }>({
       query: ({ token, subscription }) => ({
@@ -310,6 +345,9 @@ export const {
   useBookingStatusQuery,
   useFollowBookingOnDeviceMutation,
   useEraseMyDetailsMutation,
+  useClientCancelBookingMutation,
+  useClientRescheduleSlotsQuery,
+  useClientRescheduleBookingMutation,
   useConfirmBookingRequestMutation,
   useDeclineBookingRequestMutation,
   useCancelAppointmentMutation,

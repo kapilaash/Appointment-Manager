@@ -17,6 +17,7 @@ import { forgetBooking, rememberBooking } from '../../lib/savedBookings';
 import { whatsappLink } from '../../lib/whatsapp';
 import { useBookingStatusQuery, type AppointmentStatus } from './api';
 import { LegalLinks } from '../legal/TermsCheckbox';
+import { ChangeBooking } from './ChangeBooking';
 import { EraseMyDetails } from './EraseMyDetails';
 import { FollowBooking } from './FollowBooking';
 import { PRODUCT_NAME } from '../../lib/brand';
@@ -199,6 +200,7 @@ export function BookingStatusPage() {
                 <FollowBooking token={token} publicKey={booking.push_public_key} />
               </div>
             )}
+            <ChangeBooking token={token} booking={booking} words={w} organization={organization} />
             <EraseMyDetails
               token={token}
               organization={organization}

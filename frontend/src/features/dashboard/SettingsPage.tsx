@@ -20,6 +20,7 @@ const defaults: Settings = {
   request_hold_hours: 24,
   reminder_first_hours: 24,
   reminder_second_hours: 2,
+  client_change_notice_hours: 24,
   academy_contact_phone: '',
   whatsapp_confirm_template: '',
   whatsapp_decline_template: '',
@@ -37,6 +38,12 @@ const fields: { key: NumberKey; label: string; min: number; max: number }[] = [
   { key: 'request_hold_hours', label: 'Hold a booking request for (hours)', min: 1, max: 168 },
   { key: 'reminder_first_hours', label: 'First reminder (hours before, 0 = off)', min: 0, max: 168 },
   { key: 'reminder_second_hours', label: 'Second reminder (hours before, 0 = off)', min: 0, max: 168 },
+  {
+    key: 'client_change_notice_hours',
+    label: 'Clients can cancel or move online until (hours before, 0 = never)',
+    min: 0,
+    max: 336,
+  },
 ];
 
 const PREVIEW = {
