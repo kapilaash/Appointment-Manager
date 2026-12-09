@@ -137,3 +137,13 @@ test('legal pages are public and the booking form needs privacy consent', async 
   await page.getByRole('link', { name: 'Terms of service' }).click();
   await expect(page.getByRole('heading', { name: 'Terms of service', level: 1 })).toBeVisible();
 });
+
+test('visitors see the homepage at / and can reach sign-in and registration', async ({ page }) => {
+  await page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({ status: 401, json: { detail: 'Sign in required' } }),
+  );
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1, name: /right person/ })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' }).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+});

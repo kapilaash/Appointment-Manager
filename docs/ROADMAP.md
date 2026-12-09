@@ -71,7 +71,8 @@ Work through these one at a time, each in tested commits merged to local `main`:
    the organisation); public bookings require privacy consent incl. parent/guardian for under-18s
    (`students.privacy_consent_at`); clients delete their own details from the status link;
    admins download all organisation data as a ZIP (audited); erasure also clears booking answers.
-5. **Public homepage** at `/` for signed-out visitors (what it is, Register, Sign in).
+5. ✅ **Public homepage** (done 2026-12-09) at `/` for signed-out visitors; sign-in moved to
+   `/login` (sign-out returns there).
 6. **Getting-started checklist** for new organisations.
 7. **Reminders before a class** (push; email when on).
 8. **Clients cancel or reschedule from their status link** within a notice period.

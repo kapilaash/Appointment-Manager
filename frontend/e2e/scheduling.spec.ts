@@ -7,7 +7,7 @@ const mailpitSearchUrl = `${process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025'}/
 
 async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
   page.setDefaultNavigationTimeout(90_000);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -60,7 +60,7 @@ test('login remains usable on a phone viewport with keyboard navigation', async 
     }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   const email = page.getByLabel('Email address');
   const password = page.getByLabel('Password');
   await expect(email).toBeVisible();

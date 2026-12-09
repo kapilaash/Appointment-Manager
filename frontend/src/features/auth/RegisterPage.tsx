@@ -47,7 +47,7 @@ export function RegisterPage() {
       footer={
         <>
           Already registered?{' '}
-          <a href="/" className="font-semibold text-accent-700 underline decoration-accent-300 underline-offset-4">
+          <a href="/login" className="font-semibold text-accent-700 underline decoration-accent-300 underline-offset-4">
             Sign in
           </a>
         </>

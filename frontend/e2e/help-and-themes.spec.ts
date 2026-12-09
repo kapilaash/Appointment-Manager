@@ -174,7 +174,7 @@ test('a temporary API outage offers recovery without pretending the user is sign
     );
   });
 
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Workspace temporarily unavailable' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry connection' }).click();
   await expect(page.getByLabel('Email address')).toBeVisible();

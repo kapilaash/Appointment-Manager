@@ -43,7 +43,7 @@ export function ResetPasswordPage() {
           <CheckCircle2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
           <span>
             Password updated.{' '}
-            <a href="/" className="font-semibold underline">
+            <a href="/login" className="font-semibold underline">
               Sign in
             </a>{' '}
             with your new password.

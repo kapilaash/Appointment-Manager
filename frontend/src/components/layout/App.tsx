@@ -30,6 +30,7 @@ import {
 import { useLogoutMutation, useMeQuery, useSwitchOrganizationMutation, type User } from '../../features/auth/api';
 import { ThemeProvider } from '../../features/appearance/ThemeContext';
 import { LoginPage } from '../../features/auth/LoginPage';
+import { HomePage } from '../../features/home/HomePage';
 import { useInstallAction } from '../../features/install/useInstallAction';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
 import { OrganizationGate } from '../../features/organization/OrganizationGate';
@@ -281,7 +282,8 @@ export function App() {
     } catch {
       // The logout mutation clears the client cache even if the request fails.
     } finally {
-      navigate('/', { replace: true });
+      // Back to the sign-in screen (not the public homepage) after signing out.
+      navigate('/login', { replace: true });
     }
   }
 
@@ -294,7 +296,14 @@ export function App() {
   if (!auth.data) {
     const errorStatus =
       auth.error && typeof auth.error === 'object' && 'status' in auth.error ? auth.error.status : undefined;
-    if (!auth.isError || errorStatus === 401 || errorStatus === 403) return <LoginPage />;
+    if (!auth.isError || errorStatus === 401 || errorStatus === 403) {
+      // Visitors at the home address see what the product is; everywhere else asks them to sign in.
+      return location.pathname === '/' && !sessionStorage.getItem(PENDING_INVITATION_KEY) ? (
+        <HomePage />
+      ) : (
+        <LoginPage />
+      );
+    }
     return (
       <main className="grid min-h-screen place-items-center bg-neutral-50 px-4">
         <section

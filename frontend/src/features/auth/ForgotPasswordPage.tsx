@@ -28,7 +28,7 @@ export function ForgotPasswordPage() {
           : 'Ask your organisation’s administrator for a reset link.'
       }
       footer={
-        <a className="font-semibold text-accent-700 underline decoration-accent-300 underline-offset-4" href="/">
+        <a className="font-semibold text-accent-700 underline decoration-accent-300 underline-offset-4" href="/login">
           Return to sign in
         </a>
       }

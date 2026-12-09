@@ -68,7 +68,7 @@ export function CoachRegistrationPage() {
 
   function signInToAccept() {
     sessionStorage.setItem(PENDING_INVITATION_KEY, token);
-    navigate('/');
+    navigate('/login');
   }
 
   useEffect(() => {
@@ -154,7 +154,7 @@ export function CoachRegistrationPage() {
         {result.isSuccess ? (
           <div className="mt-6 rounded-xl bg-success-50 p-4 text-sm text-success-800" role="status">
             Your account is ready.{' '}
-            <a className="font-semibold underline" href="/">
+            <a className="font-semibold underline" href="/login">
               Sign in
             </a>{' '}
             with your email and new password.

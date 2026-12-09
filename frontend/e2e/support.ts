@@ -7,7 +7,7 @@ export const mailpit = process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025';
 
 export async function signIn(page: Page, email: string, password: string) {
   page.setDefaultNavigationTimeout(90_000);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
