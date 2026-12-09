@@ -152,6 +152,7 @@ const customFields = [
     position: 1,
     archived: false,
     coaches_filled: 3,
+    in_use: true,
   },
   {
     id: 'f-level',
@@ -176,6 +177,7 @@ const customFields = [
     position: 2,
     archived: false,
     coaches_filled: 4,
+    in_use: true,
   },
   {
     id: 'f-school',
@@ -195,6 +197,7 @@ const customFields = [
     ask_on_signup: false,
     position: 3,
     archived: false,
+    in_use: false,
   },
 ];
 

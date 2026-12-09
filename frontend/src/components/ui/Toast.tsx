@@ -2,8 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CheckCircle2, Info, X } from 'lucide-react';
 
 type ToastTone = 'success' | 'info';
-type Toast = { id: number; message: string; tone: ToastTone };
-type ToastApi = { notify: (message: string, tone?: ToastTone) => void };
+/** One optional follow-up, e.g. "Undo" right after archiving something. */
+type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; message: string; tone: ToastTone; action?: ToastAction | undefined };
+type ToastApi = { notify: (message: string, tone?: ToastTone, action?: ToastAction) => void };
 
 const ToastContext = createContext<ToastApi | null>(null);
 const VISIBLE_MS = 5000;
@@ -40,6 +42,18 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
         className={toast.tone === 'success' ? 'mt-0.5 shrink-0 text-success-600' : 'mt-0.5 shrink-0 text-accent-600'}
       />
       <p className="flex-1 leading-5">{toast.message}</p>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.onClick();
+            onDismiss(toast.id);
+          }}
+          className="-my-1 min-h-8 shrink-0 rounded-lg px-2 text-sm font-semibold text-accent-700 underline underline-offset-4 hover:bg-accent-50"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
@@ -58,9 +72,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
-  const notify = useCallback((message: string, tone: ToastTone = 'success') => {
+  const notify = useCallback((message: string, tone: ToastTone = 'success', action?: ToastAction) => {
     const id = nextId.current++;
-    setToasts((current) => [...current, { id, message, tone }].slice(-MAX_TOASTS));
+    setToasts((current) => [...current, { id, message, tone, action }].slice(-MAX_TOASTS));
   }, []);
   const api = useMemo(() => ({ notify }), [notify]);
 

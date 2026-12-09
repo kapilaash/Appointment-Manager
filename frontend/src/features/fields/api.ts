@@ -28,6 +28,8 @@ export type CustomField = Omit<Question, 'required'> & {
   position: number;
   archived: boolean;
   coaches_filled?: number;
+  /** Someone has answered it: it can be archived, not deleted. */
+  in_use?: boolean;
 };
 
 export type FieldDraft = {
@@ -101,7 +103,11 @@ export const fieldsApi = api.injectEndpoints({
       invalidatesTags: ['CustomFields'],
     }),
     fieldTemplates: build.query<FieldTemplate[], void>({ query: () => '/custom-fields/templates' }),
-    applyTemplate: build.mutation<CustomField[], string>({
+    deleteField: build.mutation<void, string>({
+      query: (id) => ({ url: `/custom-fields/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['CustomFields'],
+    }),
+    applyTemplate: build.mutation<{ added: number; restored: number; fields: CustomField[] }, string>({
       query: (code) => ({ url: `/custom-fields/templates/${code}`, method: 'POST' }),
       invalidatesTags: ['CustomFields', 'Skills'],
     }),
@@ -145,6 +151,7 @@ export const {
   useUpdateFieldMutation,
   useArchiveFieldMutation,
   useReorderFieldsMutation,
+  useDeleteFieldMutation,
   useFieldTemplatesQuery,
   useApplyTemplateMutation,
   useCoachSkillsQuery,

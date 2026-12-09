@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArrowDown, ArrowUp, LayoutTemplate, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, LayoutTemplate, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
@@ -11,6 +11,7 @@ import {
   useArchiveFieldMutation,
   useCustomFieldsQuery,
   useFieldTemplatesQuery,
+  useDeleteFieldMutation,
   useReorderFieldsMutation,
   type Answers,
   type CustomField,
@@ -41,6 +42,8 @@ export function FieldsPage() {
   const [editing, setEditing] = useState<CustomField | 'new' | null>(null);
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   const [archive] = useArchiveFieldMutation();
+  const [remove, removeResult] = useDeleteFieldMutation();
+  const [deleting, setDeleting] = useState<CustomField | null>(null);
   const [reorder] = useReorderFieldsMutation();
   const [preview, setPreview] = useState<Answers>({});
   const [error, setError] = useState('');
@@ -55,6 +58,19 @@ export function FieldsPage() {
     try {
       await action;
       notify(success);
+    } catch (failure) {
+      setError(apiErrorDetail(failure) ?? 'That didn’t work. Refresh and try again.');
+    }
+  }
+
+  async function archiveWithUndo(field: CustomField) {
+    setError('');
+    try {
+      await archive({ id: field.id }).unwrap();
+      notify(`“${field.label}” archived. Its answers are kept.`, 'success', {
+        label: 'Undo',
+        onClick: () => void run(archive({ id: field.id, restore: true }).unwrap(), `“${field.label}” is back.`),
+      });
     } catch (failure) {
       setError(apiErrorDetail(failure) ?? 'That didn’t work. Refresh and try again.');
     }
@@ -111,77 +127,17 @@ export function FieldsPage() {
             </Card>
           )}
           {active.map((field, index) => (
-            <Card key={field.id} className="p-4 sm:p-5">
-              <article aria-label={`Field ${field.label}`} className="flex gap-3">
-                <div className="flex flex-col gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Move ${field.label} up`}
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
-                    className="grid h-8 w-8 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-100 disabled:opacity-30"
-                  >
-                    <ArrowUp size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${field.label} down`}
-                    disabled={index === active.length - 1}
-                    onClick={() => move(index, 1)}
-                    className="grid h-8 w-8 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-100 disabled:opacity-30"
-                  >
-                    <ArrowDown size={15} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold text-heading">{field.label}</h3>
-                      <p className="text-sm text-neutral-500">
-                        {FIELD_TYPE_LABELS[field.field_type]}
-                        {field.options.length > 0 &&
-                          `: ${field.options
-                            .filter((option) => !option.archived)
-                            .map((option) => option.label)
-                            .join(', ')}`}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <Button variant="ghost" onClick={() => setEditing(field)} aria-label={`Edit ${field.label}`}>
-                        <Pencil size={15} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        aria-label={`Archive ${field.label}`}
-                        onClick={() => void run(archive({ id: field.id }).unwrap(), `${field.label} archived.`)}
-                      >
-                        <Archive size={15} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {field.match_rule !== 'none' && (
-                      <Badge tone="accent">{`Matching: ${MATCH_RULE_LABELS[field.match_rule].toLowerCase()}`}</Badge>
-                    )}
-                    {field.ask_clients && (
-                      <Badge>{field.client_required ? 'Clients · required' : 'Clients · optional'}</Badge>
-                    )}
-                    {field.ask_coaches && (
-                      <Badge>{field.coach_editable ? 'Coaches fill in' : 'Admins fill in for coaches'}</Badge>
-                    )}
-                    {field.ask_on_signup && <Badge>Asked when joining</Badge>}
-                  </div>
-                  {field.ask_coaches && activeCoaches > 0 && (
-                    <p className="mt-2 text-xs text-neutral-500">
-                      Filled in for {Math.min(field.coaches_filled ?? 0, activeCoaches)} of {activeCoaches} coaches
-                      {field.match_rule !== 'none' &&
-                        (field.coaches_filled ?? 0) < activeCoaches &&
-                        '. Coaches without it match every client until it’s filled in.'}
-                    </p>
-                  )}
-                </div>
-              </article>
-            </Card>
+            <FieldCard
+              key={field.id}
+              field={field}
+              first={index === 0}
+              last={index === active.length - 1}
+              activeCoaches={activeCoaches}
+              onEdit={() => setEditing(field)}
+              onMove={(by) => move(index, by)}
+              onArchive={() => archiveWithUndo(field)}
+              onDelete={() => setDeleting(field)}
+            />
           ))}
           {archived.length > 0 && (
             <div>
@@ -249,6 +205,20 @@ export function FieldsPage() {
         />
       )}
       {choosingTemplate && <TemplatePicker onClose={() => setChoosingTemplate(false)} />}
+      <Dialog
+        open={Boolean(deleting)}
+        title={`Delete “${deleting?.label ?? ''}”?`}
+        description="Nobody has answered this field yet, so nothing is lost. This can’t be undone."
+        confirmLabel="Delete field"
+        destructive
+        busy={removeResult.isLoading}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const label = deleting.label;
+          void run(remove(deleting.id).unwrap(), `“${label}” deleted.`).then(() => setDeleting(null));
+        }}
+      />
     </div>
   );
 }
@@ -272,8 +242,18 @@ function TemplatePicker({ onClose }: { onClose: () => void }) {
       onConfirm={() =>
         void apply(chosen)
           .unwrap()
-          .then(() => {
-            notify('Template fields added. Now set each coach’s skills on the Team page.');
+          .then(({ added, restored }) => {
+            notify(
+              added || restored
+                ? [
+                    added && `${added} field${added === 1 ? '' : 's'} added`,
+                    restored && `${restored} field${restored === 1 ? '' : 's'} brought back from the archive`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ') + '. Now set each coach’s skills on the Team page.'
+                : 'You already have every field in this template.',
+              added || restored ? 'success' : 'info',
+            );
             onClose();
           })
           .catch((failure: unknown) => setError(apiErrorDetail(failure) ?? 'The template couldn’t be added.'))
@@ -307,5 +287,117 @@ function TemplatePicker({ onClose }: { onClose: () => void }) {
         </p>
       )}
     </Dialog>
+  );
+}
+
+const dangerAction = 'danger-action';
+
+/**
+ * One field. Pointing at (or tabbing to) Archive/Delete tints this card red and strikes through
+ * its name, so it is obvious which field the button affects. Colour is never the only cue.
+ */
+function FieldCard({
+  field,
+  first,
+  last,
+  activeCoaches,
+  onEdit,
+  onMove,
+  onArchive,
+  onDelete,
+}: {
+  field: CustomField;
+  first: boolean;
+  last: boolean;
+  activeCoaches: number;
+  onEdit: () => void;
+  onMove: (by: number) => void;
+  onArchive: () => void;
+  onDelete: () => void;
+}) {
+  const removable = field.in_use === false;
+  return (
+    <article
+      aria-label={`Field ${field.label}`}
+      onClick={(event) => {
+        // Clicking the card itself edits it; its buttons do their own thing.
+        if (!(event.target as HTMLElement).closest('button')) onEdit();
+      }}
+      className="group cursor-pointer rounded-2xl border border-neutral-200/80 bg-surface p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-accent-300 hover:shadow-md has-[.danger-action:focus-visible]:border-danger-400 has-[.danger-action:hover]:border-danger-400 has-[.danger-action:focus-visible]:bg-danger-50/60 has-[.danger-action:hover]:bg-danger-50/60 has-[.danger-action:hover]:shadow-none motion-reduce:transform-none motion-reduce:transition-none sm:p-5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-heading decoration-danger-500 decoration-2 transition group-has-[.danger-action:focus-visible]:line-through group-has-[.danger-action:hover]:line-through">
+            {field.label}
+          </h3>
+          <p className="text-sm text-neutral-500">
+            {FIELD_TYPE_LABELS[field.field_type]}
+            {field.options.length > 0 &&
+              `: ${field.options
+                .filter((option) => !option.archived)
+                .map((option) => option.label)
+                .join(', ')}`}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center rounded-lg border border-neutral-200 bg-surface">
+          <button
+            type="button"
+            title="Move up"
+            aria-label={`Move ${field.label} up`}
+            disabled={first}
+            onClick={() => onMove(-1)}
+            className="grid h-9 w-9 place-items-center rounded-l-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 disabled:opacity-30"
+          >
+            <ArrowUp size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Move down"
+            aria-label={`Move ${field.label} down`}
+            disabled={last}
+            onClick={() => onMove(1)}
+            className="grid h-9 w-9 place-items-center rounded-r-lg border-l border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 disabled:opacity-30"
+          >
+            <ArrowDown size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {field.match_rule !== 'none' && (
+          <Badge tone="accent">{`Matching: ${MATCH_RULE_LABELS[field.match_rule].toLowerCase()}`}</Badge>
+        )}
+        {field.ask_clients && <Badge>{field.client_required ? 'Clients · required' : 'Clients · optional'}</Badge>}
+        {field.ask_coaches && <Badge>{field.coach_editable ? 'Coaches fill in' : 'Admins fill in for coaches'}</Badge>}
+        {field.ask_on_signup && <Badge>Asked when joining</Badge>}
+      </div>
+      {field.ask_coaches && activeCoaches > 0 && (
+        <p className="mt-2 text-xs text-neutral-500">
+          Filled in for {Math.min(field.coaches_filled ?? 0, activeCoaches)} of {activeCoaches} coaches
+          {field.match_rule !== 'none' &&
+            (field.coaches_filled ?? 0) < activeCoaches &&
+            '. Coaches without it match every client until it’s filled in.'}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 pt-3 group-has-[.danger-action:hover]:border-danger-200">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-surface px-3 text-sm font-semibold text-neutral-700 transition hover:border-accent-400 hover:bg-accent-50 hover:text-accent-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+        >
+          <Pencil size={14} aria-hidden="true" />
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={removable ? onDelete : onArchive}
+          aria-label={`${removable ? 'Delete' : 'Archive'} ${field.label}`}
+          title={removable ? 'Nobody has answered it yet' : 'Answers are kept; you can restore it'}
+          className={`${dangerAction} inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-surface px-3 text-sm font-semibold text-neutral-700 transition hover:border-danger-400 hover:bg-danger-600 hover:text-white focus-visible:border-danger-400 focus-visible:bg-danger-600 focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-600`}
+        >
+          {removable ? <Trash2 size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
+          {removable ? 'Delete' : 'Archive'}
+        </button>
+      </div>
+    </article>
   );
 }

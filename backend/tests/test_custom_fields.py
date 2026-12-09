@@ -194,7 +194,7 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
 async def chess_fields(client) -> dict[str, dict]:
     response = await client.post("/api/v1/custom-fields/templates/chess")
     assert response.status_code == 200, response.text
-    return {item["key"]: item for item in response.json()}
+    return {item["key"]: item for item in response.json()["fields"] if not item["archived"]}
 
 
 def option(fields: dict, key: str, label: str) -> str:
@@ -206,7 +206,12 @@ async def test_admin_builds_fields_and_they_stay_in_the_organisation(world, clie
     assert set(fields) == {"fide_rating", "level", "language"}
     assert fields["fide_rating"]["match_rule"] == "range"
     # Applying the template again adds nothing twice.
-    assert len((await client.post("/api/v1/custom-fields/templates/chess")).json()) == 3
+    again = (await client.post("/api/v1/custom-fields/templates/chess")).json()
+    assert (again["added"], again["restored"]) == (0, 0)
+    # ...but brings back a template field that was archived.
+    await client.post(f"/api/v1/custom-fields/{fields['language']['id']}/archive")
+    again = (await client.post("/api/v1/custom-fields/templates/chess")).json()
+    assert (again["added"], again["restored"]) == (0, 1)
 
     made = await client.post(
         "/api/v1/custom-fields",
@@ -237,9 +242,12 @@ async def test_admin_builds_fields_and_they_stay_in_the_organisation(world, clie
     assert by_id[option(fields, "level", "Beginner")]["label"] == "Starter"
     assert by_id[option(fields, "level", "Tournament player")]["archived"] is True
 
-    archived = await client.post(f"/api/v1/custom-fields/{made.json()['id']}/archive")
+    # Nobody has answered it yet, so it can be deleted outright.
+    assert made.json()["in_use"] is False
+    assert (await client.delete(f"/api/v1/custom-fields/{made.json()['id']}")).status_code == 204
+    archived = await client.post(f"/api/v1/custom-fields/{fields['language']['id']}/archive")
     assert archived.json()["archived"] is True
-    assert len((await client.get("/api/v1/custom-fields")).json()) == 3
+    assert len((await client.get("/api/v1/custom-fields")).json()) == 2
 
     world.acting.user, world.acting.org = world.other_admin, world.other
     assert (await client.get("/api/v1/custom-fields?include_archived=true")).json() == []
@@ -256,6 +264,9 @@ async def test_coaches_edit_only_their_own_editable_skills(world, client) -> Non
     )
     assert admin_set.status_code == 200
     assert admin_set.json()["display"][rating] == "0 to 1800"
+    # A coach has answered it now: it can only be archived.
+    refused = await client.delete(f"/api/v1/custom-fields/{rating}")
+    assert refused.status_code == 409 and "Archive it instead" in refused.json()["detail"]
 
     world.acting.user = world.asha_user
     mine = (await client.get(f"/api/v1/instructors/{world.asha.id}/custom-values")).json()

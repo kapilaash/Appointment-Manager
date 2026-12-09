@@ -158,7 +158,7 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
             className={input}
           />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <label className="block text-sm font-medium text-neutral-700">
             Type of answer
             <select
@@ -212,7 +212,10 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
             <legend className="text-sm font-medium text-neutral-700">Options</legend>
             {draft.options.map((option, index) =>
               option.archived ? null : (
-                <div key={option.id || `new-${index}`} className="flex gap-2">
+                <div
+                  key={option.id || `new-${index}`}
+                  className="ui-enter group/option flex gap-2 rounded-lg transition has-[button:focus-visible]:bg-danger-50 has-[button:hover]:bg-danger-50"
+                >
                   <input
                     aria-label={`Option ${index + 1}`}
                     maxLength={80}
@@ -224,7 +227,7 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
                         ),
                       })
                     }
-                    className={`${input} mt-0`}
+                    className={`${input} mt-0 transition group-has-[button:focus-visible]/option:border-danger-400 group-has-[button:hover]/option:border-danger-400 group-has-[button:focus-visible]/option:text-danger-700 group-has-[button:hover]/option:text-danger-700 group-has-[button:hover]/option:line-through`}
                   />
                   <button
                     type="button"
@@ -239,7 +242,8 @@ export function FieldEditor({ field, onClose }: { field: CustomField | null; onC
                           : draft.options.filter((_item, position) => position !== index),
                       })
                     }
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-100"
+                    title="Remove this option"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-neutral-500 transition hover:bg-danger-600 hover:text-white focus-visible:bg-danger-600 focus-visible:text-white"
                   >
                     <X size={16} aria-hidden="true" />
                   </button>

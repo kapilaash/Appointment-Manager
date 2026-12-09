@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
@@ -71,7 +71,9 @@ class ValuesIn(BaseModel):
     values: dict[str, Any] = Field(default_factory=dict, max_length=60)
 
 
-def field_out(field: CustomField, filled: int | None = None) -> dict[str, Any]:
+def field_out(
+    field: CustomField, filled: int | None = None, *, in_use: bool | None = None
+) -> dict[str, Any]:
     return {
         "id": str(field.id),
         "key": field.key,
@@ -91,6 +93,8 @@ def field_out(field: CustomField, filled: int | None = None) -> dict[str, Any]:
         "position": field.position,
         "archived": field.archived_at is not None,
         **({"coaches_filled": filled} if filled is not None else {}),
+        # Answered by a coach or on a booking: can be archived but not deleted.
+        **({"in_use": in_use} if in_use is not None else {}),
     }
 
 
@@ -211,15 +215,39 @@ async def _check_room(db: AsyncSession, adding: int = 1) -> None:
 # --- Admin: the field builder
 
 
+async def _booked_field_ids(db: AsyncSession) -> set[str]:
+    """Fields that appear in at least one booking's saved answers."""
+    rows = await db.scalars(
+        text(
+            "select distinct answer ->> 'field_id' "
+            "from appointments, jsonb_array_elements(appointments.custom_answers) as answer"
+        )
+    )
+    return {value for value in rows.all() if value}
+
+
+async def _admin_fields(db: AsyncSession, *, include_archived: bool) -> list[dict]:
+    fields = await service.load_fields(db, include_archived=include_archived)
+    filled = await _filled_counts(db)
+    booked = await _booked_field_ids(db)
+    return [
+        field_out(
+            field,
+            filled.get(str(field.id), 0),
+            in_use=bool(filled.get(str(field.id))) or str(field.id) in booked,
+        )
+        for field in fields
+    ]
+
+
 @router.get("/custom-fields")
 async def list_fields(
     include_archived: bool = False, user: User = Member, db: AsyncSession = Db
 ) -> list[dict]:
-    fields = await service.load_fields(db, include_archived=include_archived)
     if user.role != UserRole.ADMIN:
+        fields = await service.load_fields(db)
         return [field_out(field) for field in service.coach_fields(fields)]
-    filled = await _filled_counts(db)
-    return [field_out(field, filled.get(str(field.id), 0)) for field in fields]
+    return await _admin_fields(db, include_archived=include_archived)
 
 
 @router.post("/custom-fields", status_code=201)
@@ -244,7 +272,7 @@ async def create_field(data: FieldIn, _: User = Admin, db: AsyncSession = Db) ->
     _apply(field, changes)
     db.add(field)
     await db.commit()
-    return field_out(field, 0)
+    return field_out(field, 0, in_use=False)
 
 
 @router.patch("/custom-fields/{field_id}")
@@ -276,6 +304,22 @@ async def restore_field(field_id: UUID, _: User = Admin, db: AsyncSession = Db) 
     return field_out(field)
 
 
+@router.delete("/custom-fields/{field_id}", status_code=204)
+async def delete_field(field_id: UUID, _: User = Admin, db: AsyncSession = Db) -> None:
+    """Remove a field nobody has answered (e.g. a mistake). Answered fields are archived."""
+    field = await _field(db, field_id)
+    if (await _filled_counts(db)).get(str(field.id)) or str(field.id) in await _booked_field_ids(
+        db
+    ):
+        raise HTTPException(
+            409,
+            "People have already answered this field. Archive it instead, so their answers stay "
+            "readable.",
+        )
+    await db.delete(field)
+    await db.commit()
+
+
 @router.put("/custom-fields/order")
 async def reorder_fields(data: OrderIn, _: User = Admin, db: AsyncSession = Db) -> list[dict]:
     fields = {field.id: field for field in await service.load_fields(db, include_archived=True)}
@@ -300,20 +344,31 @@ async def list_templates(_: User = Admin) -> list[dict]:
 
 
 @router.post("/custom-fields/templates/{code}")
-async def apply_template(code: str, _: User = Admin, db: AsyncSession = Db) -> list[dict]:
+async def apply_template(code: str, _: User = Admin, db: AsyncSession = Db) -> dict:
+    """Add the template's fields; ones the organisation archived earlier are brought back."""
     if code not in TEMPLATES:
         raise HTTPException(404, "Template not found")
-    existing = {field.key for field in await service.load_fields(db, include_archived=True)}
-    new = [field for field in template_fields(code) if field["key"] not in existing]
-    await _check_room(db, len(new))
+    existing = {field.key: field for field in await service.load_fields(db, include_archived=True)}
+    definitions = template_fields(code)
+    new = [field for field in definitions if field["key"] not in existing]
+    archived = [
+        existing[field["key"]]
+        for field in definitions
+        if field["key"] in existing and existing[field["key"]].archived_at is not None
+    ]
+    await _check_room(db, len(new) + len(archived))
     position = await _next_position(db)
     for offset, definition in enumerate(new):
         db.add(CustomField(**definition, position=position + offset))
+    for offset, field in enumerate(archived, len(new)):
+        field.archived_at = None
+        field.position = position + offset
     await db.commit()
-    filled = await _filled_counts(db)
-    return [
-        field_out(field, filled.get(str(field.id), 0)) for field in await service.load_fields(db)
-    ]
+    return {
+        "added": len(new),
+        "restored": len(archived),
+        "fields": await _admin_fields(db, include_archived=True),
+    }
 
 
 # --- Coach skills

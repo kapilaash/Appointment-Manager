@@ -51,20 +51,35 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Oracle server (private mode, backups to Object Storage, uptime alerts) | Waiting for the owner to create the server |
 | Google/Outlook calendar sync, video links, automatic WhatsApp (Premium) | Later |
 
-## Next
+## Next (approved by the owner 2026-12-09, in this order)
 
-1. Owner: create your platform owner account and the credentials below.
-2. Push to GitHub when you're ready (CI also runs the organisation and fields journeys).
-3. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
-4. Suggested next features (owner to choose):
-   - Client self-service: cancel or reschedule from the status link (within a notice period).
-   - Reminders before a class (push now; automatic WhatsApp later as Premium).
-   - Attendance / no-show marking after a class, and per-coach numbers in Insights.
-   - Data rights: export an organisation's data; delete a client's personal data on request
-     (India's DPDP Act); terms of service and privacy policy pages before launch.
-   - Calendar sync (Google/Outlook), video links.
+Work through these one at a time, each in tested commits merged to local `main`:
+
+1. **Fields page polish + fix**: applying a template brings back archived fields it contains
+   (it used to skip them silently); clear Edit / Archive buttons with a red highlight on the
+   field being archived, undo, real Delete for fields nobody has answered; labelled move buttons.
+2. **Rename to "Meeting Scheduler"**, with the name in one setting (backend `PRODUCT_NAME`,
+   frontend `src/lib/brand.ts`) so a later rename is one line.
+3. **Own words per organisation**: each organisation chooses what it calls its staff (Coach,
+   Teacher, Trainer, Employee, ...) and its clients (Student, Client, Patient, ...); used across
+   screens, booking pages and messages.
+4. **Legal & data rights**: terms and privacy pages, organisation data export, delete a
+   client's personal data on request (DPDP Act).
+5. **Public homepage** at `/` for signed-out visitors (what it is, Register, Sign in).
+6. **Getting-started checklist** for new organisations.
+7. **Reminders before a class** (push; email when on).
+8. **Clients cancel or reschedule from their status link** within a notice period.
+9. **Attendance / no-shows** after a class, per-staff numbers in Insights.
+10. **Organisation branding** on the booking page (logo, colour).
+11. **Google Calendar sync** for staff.
+
+Decided against: Tamil/Hindi interface (owner: not needed for these users).
 
 ## Reminders for the owner
+
+- **The name "Meeting Scheduler" is not unique**: an App Store app already uses it and the term
+  is generic (hard to trademark or find in search). The owner plans to change the name later;
+  it is one setting (see Next, item 2).
 
 - **Professional email sender.** Verification codes come from `shouldispell@gmail.com` through
   Gmail for now and will often land in spam. Before real launch, move to a domain address with
