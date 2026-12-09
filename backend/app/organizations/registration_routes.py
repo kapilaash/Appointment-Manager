@@ -116,7 +116,7 @@ class CodeIn(EmailIn):
 @router.get("/public/platform")
 async def platform_info() -> dict:
     return {
-        "product_name": "Infinity Scheduler",
+        "product_name": settings.PRODUCT_NAME,
         "email_enabled": settings.EMAIL_ENABLED,
         "google_enabled": google.google_enabled(),
         "registration_open": True,

@@ -46,7 +46,10 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = False
     SMTP_USE_SSL: bool = False
     MAIL_FROM: str = "academy@chessplatform.com"
-    MAIL_FROM_NAME: str = "Infinity Scheduler"
+    # The product's name everywhere people see it (emails, two-step sign-in, pages). Change it
+    # here (and in frontend/src/lib/brand.ts) to rename the product.
+    PRODUCT_NAME: str = "Meeting Scheduler"
+    MAIL_FROM_NAME: str = "Meeting Scheduler"
     # Off = no email at all: staff are alerted in the app (bell + push) and admins contact
     # clients by WhatsApp or phone. Everything works either way.
     EMAIL_ENABLED: bool = True

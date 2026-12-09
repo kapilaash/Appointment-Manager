@@ -452,7 +452,7 @@ export async function mockApi(
       });
     if (path === '/public/platform')
       return respond(route, {
-        product_name: 'Infinity Scheduler',
+        product_name: 'Meeting Scheduler',
         email_enabled: true,
         google_enabled: true,
         registration_open: true,
@@ -467,7 +467,7 @@ export async function mockApi(
         timezone: 'Asia/Kolkata',
         contact_phone: '+919876543210',
         reference_prefix: 'TCA',
-        booking_url: 'https://infinity.example/thirumal-chess-academy/book',
+        booking_url: 'https://meetings.example/thirumal-chess-academy/book',
         plan: {
           id: 'p1',
           code: 'free',

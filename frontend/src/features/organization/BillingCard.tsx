@@ -14,6 +14,7 @@ import {
   type OrganizationDetails,
   type Plan,
 } from './api';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 type RazorpayResponse = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RazorpayCheckout = { open: () => void; on: (event: string, handler: () => void) => void };
@@ -70,7 +71,7 @@ export function BillingCard({ organization }: { organization: OrganizationDetail
       const razorpay = new window.Razorpay({
         key: checkout.key_id,
         subscription_id: checkout.subscription_id,
-        name: 'Infinity Scheduler',
+        name: PRODUCT_NAME,
         description: `${checkout.plan_name} plan for ${checkout.organization_name}`,
         prefill: checkout.prefill,
         theme: { color: '#4f46e5' },

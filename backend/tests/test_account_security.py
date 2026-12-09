@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth import mfa, session_store
 from app.auth import routes as auth_routes
 from app.auth.models import AccountToken
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import get_db_session
 from app.main import app
@@ -310,5 +311,5 @@ async def test_security_notice_email_reaches_the_account_owner(account, monkeypa
     assert len(sent) == 1
     to, subject, body = sent[0]
     assert to == account.user.email
-    assert subject == "Your Infinity Scheduler password was changed"
+    assert subject == f"Your {settings.PRODUCT_NAME} password was changed"
     assert "/forgot-password" in body  # a way back if it was not them

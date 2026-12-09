@@ -17,6 +17,7 @@ import { rememberBooking } from '../../lib/savedBookings';
 import { whatsappLink } from '../../lib/whatsapp';
 import { useBookingStatusQuery, type AppointmentStatus } from './api';
 import { FollowBooking } from './FollowBooking';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const STATUS_VIEW: Record<AppointmentStatus, { label: string; tone: string; icon: typeof Clock3 }> = {
   requested: { label: 'Waiting for the academy to confirm', tone: 'bg-warning-100 text-warning-900', icon: Hourglass },
@@ -71,7 +72,7 @@ export function BookingStatusPage() {
           </span>
           <div>
             <p className="text-xs font-medium uppercase tracking-[.14em] text-neutral-500">
-              {booking?.organization_name || 'Infinity Scheduler'}
+              {booking?.organization_name || PRODUCT_NAME}
             </p>
             <h1 className="text-lg font-semibold text-heading">Your demo class</h1>
           </div>

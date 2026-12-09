@@ -296,6 +296,10 @@ CSV_COLUMNS = [
 ]
 
 
+def _slug(text: str) -> str:
+    return "-".join("".join(c if c.isalnum() else " " for c in text.lower()).split()) or "export"
+
+
 def _csv_cell(value: Any) -> Any:
     # Spreadsheet apps run cells starting with = + - @ as formulas; organisation names are
     # chosen by the public, so neutralise them.
@@ -314,9 +318,7 @@ async def organization_insights_csv(
     writer.writerow([title for title, _ in CSV_COLUMNS])
     for row in rows:
         writer.writerow([_csv_cell(value(row)) for _, value in CSV_COLUMNS])
-    filename = (
-        f"infinity-scheduler-organisations-{activity.platform_today().isoformat()}-{days}d.csv"
-    )
+    filename = f"{_slug(settings.PRODUCT_NAME)}-organisations-{activity.platform_today().isoformat()}-{days}d.csv"
     return Response(
         # A byte-order mark so Excel opens names with accents/Indian scripts correctly.
         content="﻿" + buffer.getvalue(),

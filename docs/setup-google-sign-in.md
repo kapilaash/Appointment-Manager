@@ -5,17 +5,17 @@ email + password with an emailed code.
 
 1. Open <https://console.cloud.google.com/>, signed in with the Google account that will own
    the app (ideally a dedicated one, not a personal account).
-2. Create a project, e.g. **Infinity Scheduler** (top bar → project picker → New project).
+2. Create a project, e.g. **Meeting Scheduler** (top bar → project picker → New project).
 3. **APIs & Services → OAuth consent screen**:
    - User type **External** → Create.
-   - App name **Infinity Scheduler**, support email, developer contact email.
+   - App name **Meeting Scheduler**, support email, developer contact email.
    - Scopes: add only `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`
      (these are "non-sensitive", so Google doesn't need to review the app).
    - Add your site's domain under **Authorised domains** when you have one.
    - Click **Publish app** when you're ready for the public (while "Testing", only listed test
      users can sign in).
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
-   - Application type **Web application**, name e.g. "Infinity Scheduler web".
+   - Application type **Web application**, name e.g. "Meeting Scheduler web".
    - **Authorised redirect URIs** (exactly, no trailing slash):
      - local: `http://localhost:5173/api/v1/auth/google/callback`
      - live: `https://YOUR-DOMAIN/api/v1/auth/google/callback`

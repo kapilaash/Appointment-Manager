@@ -100,7 +100,7 @@ Backend dependencies are declared in `backend/pyproject.toml`. Frontend dependen
 
 For frontend commands run directly on Windows, use Node.js 22.22.2 or later to satisfy the locked test-tool engine requirements. The Docker frontend uses the current Node 22 image.
 
-## Infinity Scheduler: many organisations
+## Meeting Scheduler: many organisations
 
 The app serves many organisations (academies, tutors); Thirumal Chess Academy is the first.
 Organisations register at `/register` (email verified by Google or a 6-digit code) and wait for

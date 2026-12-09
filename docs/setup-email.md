@@ -7,7 +7,7 @@ land in **spam**: tell people to check there. Gmail allows roughly 500 messages 
 
 1. Sign in to `shouldispell@gmail.com` → <https://myaccount.google.com/security>.
 2. Turn on **2-Step Verification** (required for app passwords).
-3. Open <https://myaccount.google.com/apppasswords>, create one named "Infinity Scheduler", and
+3. Open <https://myaccount.google.com/apppasswords>, create one named "Meeting Scheduler", and
    copy the 16-character password (without spaces).
 4. Put these in `.env.oci` on the server (never in chat or Git):
 
@@ -19,7 +19,7 @@ land in **spam**: tell people to check there. Gmail allows roughly 500 messages 
    SMTP_USER=shouldispell@gmail.com
    SMTP_PASSWORD=the16characterpassword
    MAIL_FROM=shouldispell@gmail.com
-   MAIL_FROM_NAME=Infinity Scheduler
+   MAIL_FROM_NAME=Meeting Scheduler
    PLATFORM_OWNER_EMAIL=shouldispell@gmail.com
    ```
 

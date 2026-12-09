@@ -1,4 +1,4 @@
-# Multi-organisation design (Infinity Scheduler)
+# Multi-organisation design (Meeting Scheduler)
 
 How one deployment serves many organisations safely. Read with `docs/ROADMAP.md`.
 

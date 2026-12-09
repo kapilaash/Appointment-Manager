@@ -14,6 +14,7 @@ import {
 } from './api';
 import { InsightsChart } from './InsightsChart';
 import { formatNumber } from './insightsFormat';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const PERIODS = [
   { days: 7, label: '7 days' },
@@ -191,7 +192,7 @@ function PlatformInsightsView() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-heading">Insights</h2>
           <p className="mt-1 text-sm text-neutral-500">
-            How Infinity Scheduler is used, across every organisation. Counts only: no client details.
+            How {PRODUCT_NAME} is used, across every organisation. Counts only: no client details.
           </p>
         </div>
         <PeriodPicker days={days} onChange={setDays} />

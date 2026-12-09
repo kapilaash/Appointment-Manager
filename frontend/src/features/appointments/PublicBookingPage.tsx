@@ -2,6 +2,7 @@ import { Crown } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { BookingPage } from './BookingPage';
 import { usePublicBookingSettingsQuery } from './api';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 /** An organisation's public booking page: /<web-name>/book (older /book-demo links open the first one). */
 export function PublicBookingPage() {
@@ -18,7 +19,7 @@ export function PublicBookingPage() {
             Check the link with the organisation, or try again later.
           </p>
           <Link to="/" className="mt-5 inline-block text-sm font-semibold text-accent-700 underline underline-offset-2">
-            Infinity Scheduler
+            {PRODUCT_NAME}
           </Link>
         </section>
       </main>
@@ -40,8 +41,7 @@ export function PublicBookingPage() {
         <BookingPage publicMode organizationSlug={slug} />
         <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-neutral-500">
           Your name and contact details are used only to arrange this demo class and tell you about it. They are kept by{' '}
-          {organizationName ?? 'the organisation'} and never shared or used for marketing. Booking by Infinity
-          Scheduler.
+          {organizationName ?? 'the organisation'} and never shared or used for marketing. Booking by {PRODUCT_NAME}.
         </p>
       </div>
     </main>

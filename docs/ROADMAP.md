@@ -1,11 +1,11 @@
-# Infinity Scheduler: goal, decisions, progress
+# Meeting Scheduler: goal, decisions, progress
 
 This file is the single place to see where the project stands. Update it whenever a part is
 finished or a decision changes.
 
 ## Goal
 
-**Infinity Scheduler** is a booking and scheduling service that many organisations (academies,
+**Meeting Scheduler** (called Infinity Scheduler until 2026-12-09) is a booking and scheduling service that many organisations (academies,
 tutors, coaching businesses) can use, including ones that can't afford paid tools like
 Calendly or even an email service. Thirumal Chess Academy is the first organisation on it.
 
@@ -21,7 +21,7 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 
 | Decision | Choice | By |
 |---|---|---|
-| Product name | Infinity Scheduler | Owner, 2026-11-30 |
+| Product name | Meeting Scheduler (was Infinity Scheduler); one setting: backend `PRODUCT_NAME`, frontend `src/lib/brand.ts` | Owner, 2026-12-09 |
 | New organisations | Approved by the platform owner | Owner, 2026-11-30 |
 | Admins | Each organisation has its own admins; platform owner account is separate | Owner, 2026-11-30 |
 | One person in several organisations | Yes; organisation admins decide who joins | Owner, 2026-11-30 |
@@ -44,7 +44,7 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Core scheduling, approvals for coach changes, themes, premium UI | Done (on GitHub) |
 | Passwords, 2-step sign-in, screenshot/accessibility checks, backups drill | Done (on GitHub) |
 | Works without email: installable app, push, bell, client booking requests, WhatsApp follow-up | Done (on GitHub, `2cee29d`) |
-| Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Done (local `main`) |
+| Multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Done (local `main`) |
 | Registration (Google or emailed code), owner console, seats and seat requests, Razorpay billing, all screens | Done (local `main`): 83 backend tests, 11 browser tests, 84 screenshot/accessibility checks pass |
 | Owner Insights: bookings made/confirmed/cancelled/rescheduled/declined/expired, emails and push per organisation and day, trends, CSV | Done (local `main`): 87 backend tests, 11 browser tests, 91 screenshot/accessibility checks pass |
 | Coach skills & custom fields (organisation-defined fields, matching, override, templates, sign-up questions); see `docs/custom-fields.md` | Done (local `main`) |

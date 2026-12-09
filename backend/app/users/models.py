@@ -39,7 +39,7 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     # Google's stable account id ("sub"), set when the person links Google sign-in.
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The separate account that runs Infinity Scheduler itself (approves organisations).
+    # The separate account that runs the platform itself (approves organisations).
     is_platform_owner: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )

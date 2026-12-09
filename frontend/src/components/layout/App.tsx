@@ -42,6 +42,7 @@ import { PageSkeleton } from '../ui/Skeleton';
 import { ToastProvider } from '../ui/Toast';
 import { MobileWorkspaceNav } from './MobileWorkspaceNav';
 import { OfflineBanner } from './OfflineBanner';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const adminLinks = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
@@ -60,7 +61,7 @@ const adminLinks = [
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/help', label: 'Help & guides', icon: CircleHelp },
 ];
-// The platform owner runs Infinity Scheduler itself; they don't work inside an organisation.
+// The platform owner runs the platform itself; they don't work inside an organisation.
 const ownerLinks = [
   { to: '/owner', label: 'Owner overview', icon: Gauge },
   { to: '/owner/organizations', label: 'Organisations', icon: Building2 },
@@ -348,7 +349,7 @@ export function App() {
                 <Crown size={19} />
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block text-sm font-semibold text-neutral-900">Infinity Scheduler</span>
+                <span className="block text-sm font-semibold text-neutral-900">{PRODUCT_NAME}</span>
                 <span className="block truncate text-xs text-neutral-500">
                   {owner ? 'Platform owner' : user.organization?.name}
                 </span>
@@ -420,7 +421,7 @@ export function App() {
             <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-neutral-200 bg-surface/90 px-5 backdrop-blur-md sm:px-8">
               <div>
                 <p className="max-w-[46vw] truncate text-xs text-neutral-500 sm:max-w-none">
-                  {owner ? 'Infinity Scheduler · owner console' : user.organization?.name}
+                  {owner ? `${PRODUCT_NAME} · owner console` : user.organization?.name}
                 </p>
                 <h1 className="mt-0.5 text-lg font-semibold text-neutral-900">{title}</h1>
               </div>

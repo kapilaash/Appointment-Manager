@@ -83,7 +83,7 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
       .poll(async () => (await mailTo(page.request, email)).length, { timeout: 30_000 })
       .toBeGreaterThan(before);
     const resetMail = (await mailTo(page.request, email)).find(
-      (message) => message.Subject === 'Reset your Infinity Scheduler password',
+      (message) => message.Subject === 'Reset your Meeting Scheduler password',
     );
     expect(resetMail).toBeTruthy();
     const link = (await mailText(page.request, resetMail!.ID)).match(
@@ -106,7 +106,7 @@ test('a user can change their password, turn on two-step sign-in, and recover a 
       .poll(async () => (await mailTo(page.request, email)).map((message) => message.Subject), { timeout: 45_000 })
       .toEqual(
         expect.arrayContaining([
-          'Your Infinity Scheduler password was changed',
+          'Your Meeting Scheduler password was changed',
           'Two-step sign-in is now on for your account',
         ]),
       );

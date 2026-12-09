@@ -633,7 +633,7 @@ async def request_password_reset(
     reset_url = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password#token={token}"
     email_message = build_message(
         email,
-        "Reset your Infinity Scheduler password",
+        f"Reset your {settings.PRODUCT_NAME} password",
         f"Hello {user.full_name},\n\n"
         "A password reset was requested for your account.\n\n"
         f"Set a new password within {RESET_LINK_MINUTES} minutes using this one-time link:\n{reset_url}\n\n"

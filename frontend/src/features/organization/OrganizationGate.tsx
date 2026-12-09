@@ -16,6 +16,7 @@ import {
   toOrganizationInput,
   type OrganizationDraft,
 } from './organizationDraft';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const VIEW: Record<
   Exclude<OrganizationSummary['status'], 'active'>,
@@ -26,20 +27,20 @@ const VIEW: Record<
     icon: Hourglass,
     tone: 'bg-warning-100 text-warning-900',
     text: (name) =>
-      `Thanks for registering ${name}! The Infinity Scheduler team reviews every new organisation, usually within a day. You’ll get a notification as soon as it’s approved.`,
+      `Thanks for registering ${name}! The ${PRODUCT_NAME} team reviews every new organisation, usually within a day. You’ll get a notification as soon as it’s approved.`,
   },
   declined: {
     title: 'Registration not approved',
     icon: XCircle,
     tone: 'bg-neutral-100 text-neutral-700',
-    text: (name) => `${name} wasn’t approved. If you think this is a mistake, contact the Infinity Scheduler team.`,
+    text: (name) => `${name} wasn’t approved. If you think this is a mistake, contact the ${PRODUCT_NAME} team.`,
   },
   suspended: {
     title: 'Organisation suspended',
     icon: ShieldOff,
     tone: 'bg-danger-50 text-danger-800',
     text: (name) =>
-      `${name} has been suspended, so its workspace and booking page are closed. Its data is kept safely. Contact the Infinity Scheduler team to reactivate it.`,
+      `${name} has been suspended, so its workspace and booking page are closed. Its data is kept safely. Contact the ${PRODUCT_NAME} team to reactivate it.`,
   },
 };
 
@@ -75,7 +76,7 @@ function OtherOrganizations({ user }: { user: User }) {
 function Frame({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   return (
     <AuthLayout
-      title="Infinity Scheduler"
+      title={PRODUCT_NAME}
       footer={
         <button
           type="button"

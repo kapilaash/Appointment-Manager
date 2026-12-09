@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from './brand';
+
 /** A calendar file (RFC 5545) the client can add to Google, Apple or Outlook calendars. */
 
 function stamp(date: Date) {
@@ -33,7 +35,7 @@ export function calendarFile({
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Infinity Scheduler//Booking//EN',
+    `PRODID:-//${PRODUCT_NAME}//Booking//EN`,
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -80,7 +82,7 @@ export function addToCalendar({
     calendarFile({
       uid: reference,
       title: confirmed ? 'Chess demo class' : 'Chess demo class (awaiting confirmation)',
-      description: `Coach: ${coachName}\nBooking reference: ${reference}\nBooked with Infinity Scheduler`,
+      description: `Coach: ${coachName}\nBooking reference: ${reference}\nBooked with ${PRODUCT_NAME}`,
       start: new Date(starts_at),
       end: new Date(ends_at),
       tentative: !confirmed,

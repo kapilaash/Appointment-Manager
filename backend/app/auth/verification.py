@@ -103,12 +103,12 @@ async def use_ticket(redis: Any, ticket: str) -> dict[str, Any] | None:
 
 def code_email(code: str) -> tuple[str, str]:
     return (
-        f"Your Infinity Scheduler code: {code}",
+        f"Your {settings.PRODUCT_NAME} code: {code}",
         (
             f"Your verification code is {code}\n\n"
             "Enter it on the registration page within 10 minutes.\n"
             "If you didn't ask for this, you can ignore this email: nothing happens without "
             "the code.\n\n"
-            "Infinity Scheduler"
+            f"{settings.PRODUCT_NAME}"
         ),
     )

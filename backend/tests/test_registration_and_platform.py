@@ -96,7 +96,7 @@ def csrf(client: httpx.AsyncClient) -> dict[str, str]:
 async def verified_ticket(platform, client, email: str) -> str:
     assert (await client.post("/api/v1/auth/email-codes", json={"email": email})).status_code == 202
     to, subject, _body = platform.sent[-1]
-    assert to == email and subject.startswith("Your Infinity Scheduler code")
+    assert to == email and subject.startswith(f"Your {settings.PRODUCT_NAME} code")
     code = subject.rsplit(" ", 1)[-1]
     wrong = "000000" if code != "000000" else "111111"
     bad = await client.post("/api/v1/auth/email-codes/verify", json={"email": email, "code": wrong})

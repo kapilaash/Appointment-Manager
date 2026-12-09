@@ -11,7 +11,8 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import settings
 
-ISSUER = "Infinity Scheduler"
+# Shown in authenticator apps; existing set-ups keep the name they were created with.
+ISSUER = settings.PRODUCT_NAME
 RECOVERY_CODE_COUNT = 10
 
 

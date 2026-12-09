@@ -18,6 +18,7 @@ import {
   useWithdrawSeatRequestMutation,
   type OrganizationDetails,
 } from './api';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 /** "2 more admin seats and 5 more coach seats", leaving out zeros. */
 function extraSeats(admins: number, coaches: number, lead = '') {
@@ -214,7 +215,7 @@ function Seats({ organization }: { organization: OrganizationDetails }) {
     setError('');
     try {
       await ask({ extra_admins: admins, extra_coaches: coaches, note: note.trim() || undefined }).unwrap();
-      notify('Request sent to the Infinity Scheduler team.');
+      notify(`Request sent to the ${PRODUCT_NAME} team.`);
       setAdmins(0);
       setCoaches(0);
       setNote('');
@@ -337,7 +338,7 @@ export function OrganizationPage() {
       <header className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-heading">{data?.name ?? 'Organisation'}</h2>
-          <p className="mt-1 text-sm text-neutral-500">Your organisation on Infinity Scheduler.</p>
+          <p className="mt-1 text-sm text-neutral-500">Your organisation on {PRODUCT_NAME}.</p>
         </div>
         {data && (
           <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent-50 px-3 py-1 text-sm font-semibold text-accent-800">

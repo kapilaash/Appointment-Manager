@@ -5,7 +5,7 @@
 - ``get_current_user``: a member of an *active* organisation. Binds the database session to
   that organisation (row-level security) and sets ``user.role`` / ``user.organization_id``.
 - ``require_admin``: an admin of the active organisation.
-- ``require_platform_owner``: the separate Infinity Scheduler owner account.
+- ``require_platform_owner``: the separate platform owner account.
 """
 
 import uuid
@@ -149,7 +149,7 @@ async def require_instructor_or_admin(current_user: User = Depends(get_current_u
 async def require_platform_owner(
     user: User = Depends(get_authenticated_user), db: AsyncSession = Depends(get_db_session)
 ) -> User:
-    """The Infinity Scheduler owner. Sees every organisation (deliberately), never their clients."""
+    """The platform owner. Sees every organisation (deliberately), never their clients."""
     if not user.is_platform_owner:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform owner only")
     if not user.mfa_enabled and settings.ENVIRONMENT.lower() == "production":

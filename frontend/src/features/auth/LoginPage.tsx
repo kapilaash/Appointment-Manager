@@ -12,6 +12,7 @@ import {
 import { GoogleButton } from './GoogleButton';
 import { formatLoginError } from './formatLoginError';
 import { SavedBookingLinks } from '../appointments/SavedBookingLinks';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const inputClass =
   'block min-h-12 w-full rounded-xl border border-neutral-300 bg-surface py-3 text-base text-heading placeholder:text-neutral-500 shadow-sm transition focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15';
@@ -95,7 +96,7 @@ export const LoginPage: React.FC = () => {
         subtitle={
           useRecoveryCode
             ? 'Enter one of the recovery codes you saved when you turned on two-step sign-in.'
-            : 'Open your authenticator app and enter the 6-digit code for Infinity Scheduler.'
+            : 'Open your authenticator app and enter the 6-digit code for this account.'
         }
         footer={
           <button type="button" onClick={startOver} className={linkClass}>
@@ -176,7 +177,7 @@ export const LoginPage: React.FC = () => {
             </a>
           </p>
           <p>
-            New to Infinity Scheduler?{' '}
+            New to {PRODUCT_NAME}?{' '}
             <a href="/register" className={linkClass}>
               Register your organisation
             </a>

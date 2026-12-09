@@ -2,6 +2,7 @@ import { ArrowRight, CalendarDays, Clock3, Mail, ShieldCheck, Users } from 'luci
 import { Link } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { useMeQuery } from '../auth/api';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 type GuideStep = { title: string; description: string; to: string; action: string };
 
@@ -151,7 +152,7 @@ export function HelpPage() {
         <p className="text-sm font-medium text-accent-700">Help center</p>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-heading">A clear path through your workspace</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-          Quick guides for the everyday tasks in Infinity Scheduler. Your guide is tailored to your{' '}
+          Quick guides for the everyday tasks in {PRODUCT_NAME}. Your guide is tailored to your{' '}
           {isAdmin ? 'administrator' : 'coach'} role.
         </p>
       </header>

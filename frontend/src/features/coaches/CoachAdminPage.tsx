@@ -13,6 +13,7 @@ import {
   useSetCoachActiveMutation,
   type Coach,
 } from './coachApi';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 function describeRequestError(error: unknown): string {
   if (typeof error !== 'object' || error === null || !('status' in error)) {
@@ -68,7 +69,7 @@ export function CoachAdminPage() {
       setInviteEmailSent(result.email_sent);
       const who = result.role === 'admin' ? 'an admin' : 'a coach';
       const existing = result.account_exists
-        ? ' They already have an Infinity Scheduler account, so they sign in and accept.'
+        ? ` They already have a ${PRODUCT_NAME} account, so they sign in and accept.`
         : '';
       setNotice(
         result.email_sent
@@ -202,7 +203,7 @@ export function CoachAdminPage() {
             </button>
             <a
               href={whatsappShareLink(
-                `Hello! Here is your invitation to join ${organization.data?.name ?? 'our organisation'} on Infinity Scheduler (it works once and expires in 48 hours): ${inviteLink}`,
+                `Hello! Here is your invitation to join ${organization.data?.name ?? 'our organisation'} on ${PRODUCT_NAME} (it works once and expires in 48 hours): ${inviteLink}`,
               )}
               target="_blank"
               rel="noopener noreferrer"
@@ -241,7 +242,7 @@ export function CoachAdminPage() {
             </button>
             <a
               href={whatsappShareLink(
-                `Here is your Infinity Scheduler password reset link (it works once and expires in 30 minutes): ${resetLink}`,
+                `Here is your ${PRODUCT_NAME} password reset link (it works once and expires in 30 minutes): ${resetLink}`,
               )}
               target="_blank"
               rel="noopener noreferrer"

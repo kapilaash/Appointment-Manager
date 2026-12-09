@@ -19,7 +19,7 @@ from app.users.models import User
 
 @click.group()
 def cli():
-    """Administrative commands for Infinity Scheduler."""
+    """Administrative commands for the scheduling platform."""
 
 
 @cli.command()
@@ -87,7 +87,7 @@ def seed_admin(email, password, name, organization_slug):
 @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
 @click.option("--name", default="Platform owner", help="Full Name")
 def create_platform_owner(email, password, name):
-    """Create (or reset) the Infinity Scheduler owner account that approves organisations."""
+    """Create (or reset) the platform owner account that approves organisations."""
     if not _password_ok(password, email):
         return
 

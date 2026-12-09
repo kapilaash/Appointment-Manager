@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Crown } from 'lucide-react';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 /** Shared frame for sign-in, registration, forgot-password and reset-password screens. */
 export function AuthLayout({
@@ -30,7 +31,7 @@ export function AuthLayout({
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-50 text-accent-700 ring-1 ring-accent-100">
             <Crown aria-hidden="true" className="h-7 w-7" />
           </div>
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-accent-700">Infinity Scheduler</p>
+          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-accent-700">{PRODUCT_NAME}</p>
           <h1 id="auth-heading" className="mt-2 text-3xl font-bold tracking-tight text-heading">
             {title}
           </h1>

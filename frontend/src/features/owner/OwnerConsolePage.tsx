@@ -17,6 +17,7 @@ import {
 } from './api';
 import { OwnerInsightsPage } from './OwnerInsightsPage';
 import { OwnerOrganizations } from './OwnerOrganizations';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 /** The platform owner's console; the section comes from the address (/owner/...). */
 export function OwnerConsolePage() {
@@ -69,7 +70,7 @@ function Overview() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight text-heading">Infinity Scheduler</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-heading">{PRODUCT_NAME}</h2>
         <p className="mt-1 text-sm text-neutral-500">Everything that needs you, and how the platform is doing.</p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

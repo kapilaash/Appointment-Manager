@@ -300,7 +300,7 @@ ORGANIZATION_TEXTS = {
     "organization.approved": (
         "Your organisation is approved",
         (
-            "Welcome to Infinity Scheduler! {name} is ready: invite your coaches and share "
+            f"Welcome to {settings.PRODUCT_NAME}! {{name}} is ready: invite your coaches and share "
             "your booking page."
         ),
         "/",
@@ -385,7 +385,7 @@ async def _deliver_platform_event(
             db,
             address=address,
             subject=title,
-            body=f"{body}\n\n{settings.FRONTEND_URL.rstrip('/')}{link}\n\nInfinity Scheduler",
+            body=f"{body}\n\n{settings.FRONTEND_URL.rstrip('/')}{link}\n\n{settings.PRODUCT_NAME}",
             event_key=event_key,
             event_type=event_type,
             **subject_ids,

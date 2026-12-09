@@ -21,7 +21,7 @@ export type User = {
   /** Appearance saved on the account; null until the user picks one. */
   theme_preference?: ThemePreference | null;
   mfa_enabled?: boolean;
-  /** The separate account that runs Infinity Scheduler (owner console). */
+  /** The separate account that runs the platform (owner console). */
   is_platform_owner?: boolean;
   has_password?: boolean;
   google_linked?: boolean;

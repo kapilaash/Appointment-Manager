@@ -16,6 +16,7 @@ import {
   useSecurityOverviewQuery,
   useStartMfaSetupMutation,
 } from './api';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 const codeInput =
   'mt-2 block min-h-12 w-full rounded-xl border border-neutral-300 bg-surface px-3.5 py-3 font-mono text-base tracking-widest text-heading shadow-sm focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15';
@@ -107,7 +108,7 @@ function ChangePasswordCard() {
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { notify } = useToast();
   const [saved, setSaved] = useState(false);
-  const text = `Infinity Scheduler recovery codes\nEach code works once. Keep them somewhere safe and private.\n\n${codes.join('\n')}\n`;
+  const text = `${PRODUCT_NAME} recovery codes\nEach code works once. Keep them somewhere safe and private.\n\n${codes.join('\n')}\n`;
 
   async function copy() {
     try {
@@ -272,7 +273,7 @@ function TwoStepCard() {
         <div className="mt-5 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-start">
           <img
             src={qrImage}
-            alt="QR code to add Infinity Scheduler to your authenticator app"
+            alt={`QR code to add ${PRODUCT_NAME} to your authenticator app`}
             className="h-44 w-44 rounded-xl bg-white p-2 ring-1 ring-neutral-200"
           />
           <form onSubmit={(event) => void confirmSetup(event)}>

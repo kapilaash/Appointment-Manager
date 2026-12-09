@@ -10,6 +10,7 @@ import { GoogleButton } from '../auth/GoogleButton';
 import type { Answers } from '../fields/api';
 import { answeredOnly } from '../fields/fieldValues';
 import { QuestionInput } from '../fields/QuestionInput';
+import { PRODUCT_NAME } from '../../lib/brand';
 
 export function CoachRegistrationPage() {
   const token = useMemo(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '', []);
@@ -113,7 +114,7 @@ export function CoachRegistrationPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-neutral-50 px-4 py-10">
       <section className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-surface p-7 shadow-sm sm:p-9">
-        <p className="text-sm font-semibold text-accent-700">Infinity Scheduler</p>
+        <p className="text-sm font-semibold text-accent-700">{PRODUCT_NAME}</p>
         <h1 className="mt-2 text-2xl font-semibold text-heading">
           {invite.data ? `Join ${invite.data.organization_name}` : 'Accept your invitation'}
         </h1>
@@ -125,7 +126,7 @@ export function CoachRegistrationPage() {
         )}
         {invite.data?.account_exists && (
           <div className="mt-6 space-y-3 rounded-xl bg-accent-50 p-4 text-sm text-accent-900">
-            <p>You already have an Infinity Scheduler account with this email.</p>
+            <p>You already have a {PRODUCT_NAME} account with this email.</p>
             {signedInAs === invite.data.email && skillsForm}
             {signedInAs === invite.data.email ? (
               <button

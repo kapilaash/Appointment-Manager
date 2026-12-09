@@ -231,7 +231,7 @@ async def request_upgrade(
         )
     )
     await db.commit()
-    return {"message": "Request sent. The Infinity Scheduler team will contact you."}
+    return {"message": f"Request sent. The {settings.PRODUCT_NAME} team will contact you."}
 
 
 @router.post("/billing/razorpay/webhook", include_in_schema=False)

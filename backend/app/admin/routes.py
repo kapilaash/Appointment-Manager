@@ -103,14 +103,14 @@ async def _email_account_link(
     if not settings.EMAIL_ENABLED:
         return False  # The admin shares the link by WhatsApp instead.
     if purpose == "coach_invitation":
-        subject = f"You're invited to join {organization} on Infinity Scheduler"
+        subject = f"You're invited to join {organization} on {settings.PRODUCT_NAME}"
         body = (
             f"An administrator invited you to join {organization} as {'an admin' if role == 'admin' else 'a coach'}.\n\n"
             f"Accept within 48 hours using this one-time link:\n{url}\n\n"
             "If you were not expecting this invitation, you can ignore this email."
         )
     else:
-        subject = "Reset your Infinity Scheduler password"
+        subject = f"Reset your {settings.PRODUCT_NAME} password"
         body = (
             "An administrator requested a password reset for your account.\n\n"
             f"Set a new password within 30 minutes using this one-time link:\n{url}\n\n"
