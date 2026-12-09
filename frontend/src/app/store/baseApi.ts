@@ -49,6 +49,8 @@ export const baseApi = createApi({
     'PushDevices',
     'Organization',
     'Owner',
+    'CustomFields',
+    'Skills',
   ],
   endpoints: () => ({}),
 });

@@ -132,6 +132,72 @@ const insightOrganizations = [
   ),
 }));
 
+const customFields = [
+  {
+    id: 'f-rating',
+    key: 'fide_rating',
+    label: 'FIDE rating',
+    help_text: 'Leave empty if the player has no rating yet.',
+    field_type: 'number',
+    match_rule: 'range',
+    options: [],
+    min_value: 0,
+    max_value: 3000,
+    ask_coaches: true,
+    ask_clients: true,
+    coach_required: false,
+    client_required: false,
+    coach_editable: false,
+    ask_on_signup: false,
+    position: 1,
+    archived: false,
+    coaches_filled: 3,
+  },
+  {
+    id: 'f-level',
+    key: 'level',
+    label: 'Level',
+    help_text: null,
+    field_type: 'choice',
+    match_rule: 'includes',
+    options: [
+      { id: 'o1', label: 'Beginner', archived: false },
+      { id: 'o2', label: 'Intermediate', archived: false },
+      { id: 'o3', label: 'Advanced', archived: false },
+    ],
+    min_value: null,
+    max_value: null,
+    ask_coaches: true,
+    ask_clients: true,
+    coach_required: false,
+    client_required: true,
+    coach_editable: true,
+    ask_on_signup: true,
+    position: 2,
+    archived: false,
+    coaches_filled: 4,
+  },
+  {
+    id: 'f-school',
+    key: 'school',
+    label: 'School name',
+    help_text: null,
+    field_type: 'text',
+    match_rule: 'none',
+    options: [],
+    min_value: null,
+    max_value: null,
+    ask_coaches: false,
+    ask_clients: true,
+    coach_required: false,
+    client_required: false,
+    coach_editable: false,
+    ask_on_signup: false,
+    position: 3,
+    archived: false,
+  },
+];
+
 const coaches = [
   {
     id: 'c1',
@@ -357,6 +423,7 @@ export async function mockApi(
         series: insightSeries,
       });
     if (path === '/platform/insights/organizations') return respond(route, insightOrganizations);
+    if (path === '/custom-fields') return respond(route, customFields);
     if (path === '/auth/me/security')
       return respond(route, {
         mfa_enabled: false,

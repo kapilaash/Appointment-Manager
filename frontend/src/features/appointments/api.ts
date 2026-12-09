@@ -1,4 +1,5 @@
 import { api } from '../../app/store/api';
+import type { MatchOverride, StoredAnswer } from '../fields/api';
 import type { PushSubscriptionBody } from '../../lib/pwa';
 import type { ChangeRequestType, PendingReceipt } from '../requests/api';
 
@@ -30,6 +31,10 @@ export type Appointment = {
   decline_reason?: string | null;
   cancellation_reason?: string | null;
   reschedule_reason?: string | null;
+  /** The client's answers to the organisation's questions, as asked at booking time. */
+  custom_answers?: StoredAnswer[];
+  /** Set when an admin booked a coach who didn't match the answers. */
+  match_override?: MatchOverride | null;
   instructor_timezone: string;
   meeting_provider: 'manual';
   meeting_url?: string | null;
@@ -183,6 +188,9 @@ export const appointmentApi = api.injectEndpoints({
         student: ContactFields;
         notes?: string | undefined;
         meeting_url?: string | null | undefined;
+        answers?: Record<string, unknown>;
+        /** Why a coach who doesn't match the answers is booked anyway. */
+        override_reason?: string | null;
         idempotencyKey: string;
       }
     >({
@@ -203,6 +211,7 @@ export const appointmentApi = api.injectEndpoints({
         student: ContactFields;
         notes?: string | undefined;
         website: string;
+        answers?: Record<string, unknown>;
         idempotencyKey: string;
         organization?: string | undefined;
       }

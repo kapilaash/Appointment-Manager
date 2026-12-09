@@ -5,6 +5,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { NotificationSettings } from '../notifications/NotificationSettings';
+import { SkillsEditor } from '../fields/SkillsEditor';
 import { SecuritySettings } from './SecuritySettings';
 
 export function ProfilePage() {
@@ -132,6 +133,15 @@ export function ProfilePage() {
           </form>
         )}
       </Card>
+      {profile.data?.instructor_id && (
+        <Card className="p-6">
+          <h3 className="text-lg font-semibold text-heading">My skills</h3>
+          <p className="mb-5 mt-1 text-sm text-neutral-600">
+            Clients are only offered coaches whose skills suit them, so keep these up to date.
+          </p>
+          <SkillsEditor coachId={profile.data.instructor_id} self />
+        </Card>
+      )}
       <NotificationSettings isAdmin={profile.data?.role === 'admin'} />
       <SecuritySettings />
     </div>

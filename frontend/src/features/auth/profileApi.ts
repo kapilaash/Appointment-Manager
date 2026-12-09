@@ -5,6 +5,8 @@ export type Profile = {
   email: string;
   full_name: string;
   role: 'admin' | 'instructor';
+  /** The coach profile in the current organisation (skills); null for admins. */
+  instructor_id?: string | null;
   display_name: string;
   timezone: string;
   country_code: string | null;

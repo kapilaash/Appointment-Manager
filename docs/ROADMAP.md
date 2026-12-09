@@ -47,28 +47,22 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Infinity Scheduler multi-organisation: foundations (organisations, memberships, row-level security, isolation tests) | Done (local `main`) |
 | Registration (Google or emailed code), owner console, seats and seat requests, Razorpay billing, all screens | Done (local `main`): 83 backend tests, 11 browser tests, 84 screenshot/accessibility checks pass |
 | Owner Insights: bookings made/confirmed/cancelled/rescheduled/declined/expired, emails and push per organisation and day, trends, CSV | Done (local `main`): 87 backend tests, 11 browser tests, 91 screenshot/accessibility checks pass |
-| Coach skills & custom fields (organisation-defined fields, matching, override) | Next (approved 2026-12-08) |
+| Coach skills & custom fields (organisation-defined fields, matching, override, templates, sign-up questions); see `docs/custom-fields.md` | Done (local `main`) |
 | Oracle server (private mode, backups to Object Storage, uptime alerts) | Waiting for the owner to create the server |
 | Google/Outlook calendar sync, video links, automatic WhatsApp (Premium) | Later |
 
 ## Next
 
-1. **Coach skills & custom fields** (approved plan):
-   - Admins build their own fields in Settings: text, long text, number, date, yes/no,
-     one choice, several choices. Each field says who answers it (coach profile, client
-     booking, staff sign-up), whether it is required, who may edit it (coach or admin only).
-   - Matching rules: within range, at most, at least, includes, info only.
-   - Public and admin booking show only matching coaches; admins may override with a
-     warning, recorded on the booking.
-   - Answers are validated on the server, snapshotted on each booking; fields are archived,
-     never deleted; choice options keep permanent ids; about 30 fields per organisation.
-   - Starter templates: Chess academy, School/tuition, Music, Sports/fitness, Blank.
-   - Build order: field builder + coach skills + admin matching; client questions + public
-     matching; templates + answers on appointments; sign-up questions; tests/screenshots.
-2. Owner: create your platform owner account and the credentials below.
-3. Push to GitHub when you're ready (CI also runs the organisation journey).
-4. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
-5. Later: calendar sync, video links, automatic WhatsApp messages (Premium).
+1. Owner: create your platform owner account and the credentials below.
+2. Push to GitHub when you're ready (CI also runs the organisation and fields journeys).
+3. Oracle server set-up (private mode, backups to Object Storage, uptime alerts).
+4. Suggested next features (owner to choose):
+   - Client self-service: cancel or reschedule from the status link (within a notice period).
+   - Reminders before a class (push now; automatic WhatsApp later as Premium).
+   - Attendance / no-show marking after a class, and per-coach numbers in Insights.
+   - Data rights: export an organisation's data; delete a client's personal data on request
+     (India's DPDP Act); terms of service and privacy policy pages before launch.
+   - Calendar sync (Google/Outlook), video links.
 
 ## Reminders for the owner
 

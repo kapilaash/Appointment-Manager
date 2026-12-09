@@ -650,6 +650,7 @@ async def get_profile(
         "email": user.email,
         "full_name": user.full_name,
         "role": user.role.value if user.role else None,
+        "instructor_id": str(profile.id) if profile else None,
         "display_name": profile.display_name if profile else user.full_name,
         "country_code": profile.country_code if profile else None,
         "timezone": profile.timezone if profile else "UTC",

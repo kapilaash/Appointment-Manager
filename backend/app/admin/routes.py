@@ -57,6 +57,8 @@ class CoachOut(BaseModel):
     display_name: str
     timezone: str
     country_code: str | None
+    # The coach profile in this organisation (skills); None for admins.
+    instructor_id: str | None = None
 
 
 class CoachInviteOut(BaseModel):
@@ -145,6 +147,8 @@ def _member_out(
         "display_name": profile.display_name if profile else user.full_name,
         "timezone": profile.timezone if profile else "Not configured",
         "country_code": profile.country_code if profile else None,
+        # The coach profile (skills, availability) in this organisation; None for admins.
+        "instructor_id": str(profile.id) if profile else None,
     }
 
 

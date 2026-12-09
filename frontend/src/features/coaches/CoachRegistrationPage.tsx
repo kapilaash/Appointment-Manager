@@ -7,6 +7,9 @@ import { apiErrorDetail } from '../../lib/apiError';
 import { PENDING_INVITATION_KEY } from '../../lib/invitations';
 import { googleSignInUrl, useAcceptInvitationMutation, useMeQuery, usePlatformInfoQuery } from '../auth/api';
 import { GoogleButton } from '../auth/GoogleButton';
+import type { Answers } from '../fields/api';
+import { answeredOnly } from '../fields/fieldValues';
+import { QuestionInput } from '../fields/QuestionInput';
 
 export function CoachRegistrationPage() {
   const token = useMemo(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '', []);
@@ -26,11 +29,33 @@ export function CoachRegistrationPage() {
   const platform = usePlatformInfoQuery();
   const [accept, acceptResult] = useAcceptInvitationMutation();
   const signedInAs = me.data?.email;
+  const [skills, setSkills] = useState<Answers>({});
+  const skillQuestions = invite.data?.signup_fields ?? [];
+  const skillsForm =
+    skillQuestions.length > 0 ? (
+      <fieldset className="space-y-4 rounded-xl border border-neutral-200 p-4 text-left">
+        <legend className="px-1 text-sm font-semibold text-neutral-800">Your skills</legend>
+        <p className="text-xs text-neutral-500">
+          {invite.data?.organization_name} uses these to offer you the right clients. You can change them later in your
+          profile.
+        </p>
+        {skillQuestions.map((question) => (
+          <QuestionInput
+            key={question.id}
+            question={question}
+            side="coach"
+            value={skills[question.id]}
+            onChange={(value) => setSkills((current) => ({ ...current, [question.id]: value }))}
+          />
+        ))}
+      </fieldset>
+    ) : null;
+  const skillValues = skillQuestions.length ? answeredOnly(skills) : undefined;
 
   async function acceptAsExistingAccount() {
     setValidationError('');
     try {
-      await accept({ token }).unwrap();
+      await accept({ token, ...(skillValues ? { custom_values: skillValues } : {}) }).unwrap();
       sessionStorage.removeItem(PENDING_INVITATION_KEY);
       navigate('/', { replace: true });
     } catch (failure) {
@@ -69,6 +94,7 @@ export function CoachRegistrationPage() {
         country_code: countryCode,
         timezone,
         password,
+        ...(skillValues ? { custom_values: skillValues } : {}),
       }).unwrap();
       window.history.replaceState({}, document.title, '/');
       // Registering signs the person in; go straight to their organisation.
@@ -100,6 +126,7 @@ export function CoachRegistrationPage() {
         {invite.data?.account_exists && (
           <div className="mt-6 space-y-3 rounded-xl bg-accent-50 p-4 text-sm text-accent-900">
             <p>You already have an Infinity Scheduler account with this email.</p>
+            {signedInAs === invite.data.email && skillsForm}
             {signedInAs === invite.data.email ? (
               <button
                 type="button"
@@ -167,6 +194,7 @@ export function CoachRegistrationPage() {
               countryLabel="Country where you live"
               timezoneLabel="Coach time zone"
             />
+            {skillsForm}
             <label className="block text-sm font-medium text-neutral-700">
               Create password
               <input

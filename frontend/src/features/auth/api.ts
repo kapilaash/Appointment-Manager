@@ -104,7 +104,7 @@ export const authApi = api.injectEndpoints({
       query: (body) => ({ url: '/organizations', method: 'POST', body }),
       invalidatesTags: ['Dashboard'],
     }),
-    acceptInvitation: build.mutation<User, { token: string }>({
+    acceptInvitation: build.mutation<User, { token: string; custom_values?: Record<string, unknown> }>({
       query: (body) => ({ url: '/auth/invitations/accept', method: 'POST', body }),
       onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
         await queryFulfilled;

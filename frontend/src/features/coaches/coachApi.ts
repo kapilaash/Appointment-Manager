@@ -1,4 +1,5 @@
 import { baseApi } from '@/app/store/baseApi';
+import type { Answers, Question } from '../fields/api';
 
 export interface Coach {
   id: string;
@@ -14,6 +15,8 @@ export interface Coach {
   display_name: string;
   timezone: string;
   country_code: string | null;
+  /** Coach profile in this organisation (skills, availability); null for admins. */
+  instructor_id?: string | null;
 }
 
 export interface OneTimeLink {
@@ -33,6 +36,8 @@ export interface InvitationInfo {
   organization_name: string;
   role: 'admin' | 'coach';
   account_exists: boolean;
+  /** Skill questions the organisation asks new coaches. */
+  signup_fields?: Question[];
 }
 
 export interface CoachRegistration {
@@ -42,6 +47,7 @@ export interface CoachRegistration {
   country_code: string;
   timezone: string;
   password: string;
+  custom_values?: Answers;
 }
 
 export const coachApi = baseApi.injectEndpoints({

@@ -67,6 +67,9 @@ const RegisterPage = lazy(() =>
 const OrganizationPage = lazy(() =>
   import('../../features/organization/OrganizationPage').then((module) => ({ default: module.OrganizationPage })),
 );
+const FieldsPage = lazy(() =>
+  import('../../features/fields/FieldsPage').then((module) => ({ default: module.FieldsPage })),
+);
 const OwnerConsolePage = lazy(() =>
   import('../../features/owner/OwnerConsolePage').then((module) => ({ default: module.OwnerConsolePage })),
 );
@@ -291,6 +294,14 @@ export const router = createBrowserRouter([
             element: (
               <RouteBoundary>
                 <OrganizationPage />
+              </RouteBoundary>
+            ),
+          },
+          {
+            path: 'fields',
+            element: (
+              <RouteBoundary>
+                <FieldsPage />
               </RouteBoundary>
             ),
           },

@@ -21,6 +21,7 @@ import { useInstructorsQuery } from '../instructors/api';
 import { useMeQuery } from '../auth/api';
 import { isPendingReceipt } from '../requests/api';
 import { apiErrorDetail } from '../../lib/apiError';
+import { BookingAnswers } from '../fields/BookingAnswers';
 
 /**
  * The API needs absolute times. In a named time zone FullCalendar reports the visible range
@@ -360,6 +361,7 @@ export function CalendarPage() {
                   <strong>Latest reschedule reason:</strong> {appointment.reschedule_reason}
                 </p>
               )}
+              <BookingAnswers answers={appointment.custom_answers} override={appointment.match_override} />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" onClick={closeFocusedAppointment}>

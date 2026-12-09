@@ -17,6 +17,7 @@ const pages = [
   { name: 'settings', path: '/settings', ready: 'Demo class defaults' },
   { name: 'security', path: '/profile', ready: 'Two-step sign-in' },
   { name: 'organization', path: '/organization', ready: 'Your booking page' },
+  { name: 'fields', path: '/fields', ready: 'What clients see' },
   { name: 'register', path: '/register', ready: 'Email me a code' },
   { name: 'booking-status', path: '/booking-status#visual-test-token-0123456789', ready: 'Waiting for the academy' },
   { name: 'owner-insights', path: '/owner/insights', ready: 'Bookings made per day', asOwner: true },

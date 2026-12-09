@@ -18,6 +18,7 @@ import {
   useCompleteAppointmentMutation,
   type Appointment,
 } from './api';
+import { BookingAnswers } from '../fields/BookingAnswers';
 
 export function AppointmentsPage() {
   const navigate = useNavigate();
@@ -218,6 +219,7 @@ export function AppointmentsPage() {
                         <strong>Latest reschedule reason:</strong> {item.reschedule_reason}
                       </p>
                     )}
+                    <BookingAnswers answers={item.custom_answers} override={item.match_override} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
-import { Copy, KeyRound, MessageCircle, UserPlus, UserX } from 'lucide-react';
+import { Fragment, useState, type FormEvent } from 'react';
+import { Copy, KeyRound, MessageCircle, Sparkles, UserPlus, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { whatsappShareLink } from '../../lib/whatsapp';
 import { useMyOrganizationQuery } from '../organization/api';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
+import { SkillsEditor } from '../fields/SkillsEditor';
 import {
   useInviteCoachMutation,
   useIssueCoachPasswordResetMutation,
@@ -52,6 +53,7 @@ export function CoachAdminPage() {
   const [inviteEmailSent, setInviteEmailSent] = useState<boolean | null>(null);
   const [resetEmailSent, setResetEmailSent] = useState<boolean | null>(null);
   const [pendingCoach, setPendingCoach] = useState<Coach | null>(null);
+  const [skillsFor, setSkillsFor] = useState<string | null>(null);
 
   async function createInvite(event: FormEvent) {
     event.preventDefault();
@@ -351,7 +353,24 @@ export function CoachAdminPage() {
                       <UserX size={15} />
                       {coach.is_active ? 'Deactivate' : 'Activate'}
                     </Button>
+                    {coach.instructor_id && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="col-span-2 w-full px-2 text-xs"
+                        aria-expanded={skillsFor === coach.id}
+                        onClick={() => setSkillsFor(skillsFor === coach.id ? null : coach.id)}
+                      >
+                        <Sparkles size={15} />
+                        {skillsFor === coach.id ? 'Hide skills' : 'Skills'}
+                      </Button>
+                    )}
                   </div>
+                  {coach.instructor_id && skillsFor === coach.id && (
+                    <div className="rounded-xl border border-neutral-200 p-4">
+                      <SkillsEditor coachId={coach.instructor_id} />
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
@@ -368,79 +387,103 @@ export function CoachAdminPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {coaches.data.map((coach) => (
-                    <tr key={coach.id} className="h-[76px]">
-                      <td className="px-5 py-4">
-                        <div className="font-medium text-neutral-900">
-                          {coach.display_name}
-                          {coach.is_you ? ' (you)' : ''}
-                        </div>
-                        <div className="text-xs text-neutral-500">
-                          {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
-                        </div>
-                      </td>
-                      <td className="overflow-hidden whitespace-nowrap px-5 py-4 text-neutral-700">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate" title={coach.email}>
-                            {coach.email}
-                          </span>
-                          {!coach.email_valid && (
-                            <span
-                              title="This account email is invalid; password reset is unavailable until corrected."
-                              aria-label="Invalid email on account"
-                              className="shrink-0 rounded-full bg-warning-100 px-2 py-1 text-xs font-medium text-warning-900"
-                            >
-                              Invalid
+                    <Fragment key={coach.id}>
+                      <tr className="h-[76px]">
+                        <td className="px-5 py-4">
+                          <div className="font-medium text-neutral-900">
+                            {coach.display_name}
+                            {coach.is_you ? ' (you)' : ''}
+                          </div>
+                          <div className="text-xs text-neutral-500">
+                            {coach.member_role === 'admin' ? 'Admin' : 'Coach'} · {coach.full_name}
+                          </div>
+                        </td>
+                        <td className="overflow-hidden whitespace-nowrap px-5 py-4 text-neutral-700">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate" title={coach.email}>
+                              {coach.email}
                             </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="overflow-hidden px-5 py-4 text-neutral-600">
-                        <span
-                          className="block truncate font-medium text-neutral-700"
-                          title={coach.country_code ?? 'Country not configured'}
-                        >
-                          {coach.country_code
-                            ? (new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' }).of(
-                                coach.country_code,
-                              ) ?? coach.country_code)
-                            : 'Not configured'}
-                        </span>
-                        <span className="block truncate text-xs" title={coach.timezone}>
-                          {coach.timezone}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4">
-                        <span
-                          className={`inline-flex w-[5.5rem] justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${coach.is_active ? 'bg-success-50 text-success-700' : 'bg-neutral-100 text-neutral-600'}`}
-                        >
-                          {coach.is_active ? 'Active' : 'Deactivated'}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4">
-                        <div className="flex flex-nowrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void createResetLink(coach.id)}
-                            disabled={!coach.email_valid || resetResult.isLoading}
-                            title={
-                              !coach.email_valid ? 'Correct the account email before issuing a reset link.' : undefined
-                            }
-                            className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            {!coach.email_valid && (
+                              <span
+                                title="This account email is invalid; password reset is unavailable until corrected."
+                                aria-label="Invalid email on account"
+                                className="shrink-0 rounded-full bg-warning-100 px-2 py-1 text-xs font-medium text-warning-900"
+                              >
+                                Invalid
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="overflow-hidden px-5 py-4 text-neutral-600">
+                          <span
+                            className="block truncate font-medium text-neutral-700"
+                            title={coach.country_code ?? 'Country not configured'}
                           >
-                            <KeyRound size={13} />
-                            {resetResult.isLoading ? 'Creating…' : 'Reset link'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingCoach(coach)}
-                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700"
+                            {coach.country_code
+                              ? (new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' }).of(
+                                  coach.country_code,
+                                ) ?? coach.country_code)
+                              : 'Not configured'}
+                          </span>
+                          <span className="block truncate text-xs" title={coach.timezone}>
+                            {coach.timezone}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4">
+                          <span
+                            className={`inline-flex w-[5.5rem] justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${coach.is_active ? 'bg-success-50 text-success-700' : 'bg-neutral-100 text-neutral-600'}`}
                           >
-                            <UserX size={13} />
-                            {coach.is_active ? 'Deactivate' : 'Activate'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                            {coach.is_active ? 'Active' : 'Deactivated'}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4">
+                          <div className="flex flex-nowrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void createResetLink(coach.id)}
+                              disabled={!coach.email_valid || resetResult.isLoading}
+                              title={
+                                !coach.email_valid
+                                  ? 'Correct the account email before issuing a reset link.'
+                                  : undefined
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <KeyRound size={13} />
+                              {resetResult.isLoading ? 'Creating…' : 'Reset link'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingCoach(coach)}
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700"
+                            >
+                              <UserX size={13} />
+                              {coach.is_active ? 'Deactivate' : 'Activate'}
+                            </button>
+                            {coach.instructor_id && (
+                              <button
+                                type="button"
+                                aria-expanded={skillsFor === coach.id}
+                                onClick={() => setSkillsFor(skillsFor === coach.id ? null : coach.id)}
+                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700"
+                              >
+                                <Sparkles size={13} />
+                                Skills
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {coach.instructor_id && skillsFor === coach.id && (
+                        <tr>
+                          <td colSpan={5} className="bg-neutral-50/60 px-5 py-5">
+                            <div className="max-w-2xl">
+                              <SkillsEditor coachId={coach.instructor_id} />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

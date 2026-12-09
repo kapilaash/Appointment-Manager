@@ -11,7 +11,16 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { addDays, format } from 'date-fns';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ExternalLink, UserRound } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  ExternalLink,
+  UserRound,
+} from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getCountryCode } from '@vvo/tzdb';
 import { Button } from '../../components/ui/Button';
@@ -20,6 +29,17 @@ import { TimeZoneSelect } from '../../components/ui/TimeZoneSelect';
 import { apiErrorDetail } from '../../lib/apiError';
 import { normalisedPhone } from '../../lib/phone';
 import { rememberBooking } from '../../lib/savedBookings';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import {
+  useBookingFormQuery,
+  useCustomFieldsQuery,
+  usePublicMatchingQuery,
+  useStaffMatchingQuery,
+  type Answers,
+  type Question,
+} from '../fields/api';
+import { answeredOnly, missingRequired } from '../fields/fieldValues';
+import { QuestionInput } from '../fields/QuestionInput';
 import { useInstructorsQuery, usePublicBookingInstructorsQuery } from '../instructors/api';
 import {
   useAvailableSlotsQuery,
@@ -78,8 +98,36 @@ export function BookingPage({
   const navigate = useNavigate();
   const instructors = useInstructorsQuery(undefined, { skip: publicMode });
   const publicInstructors = usePublicBookingInstructorsQuery(organizationSlug, { skip: !publicMode });
+  // The organisation's own questions (e.g. rating, subject); matching ones narrow the coaches.
+  const bookingForm = useBookingFormQuery(organizationSlug, { skip: !publicMode });
+  const staffFields = useCustomFieldsQuery(undefined, { skip: publicMode });
+  const questions: Question[] = useMemo(
+    () =>
+      publicMode
+        ? (bookingForm.data?.fields ?? [])
+        : (staffFields.data ?? [])
+            .filter((field) => field.ask_clients && !field.archived)
+            .map((field) => ({
+              ...field,
+              options: field.options.filter((option) => !option.archived),
+              required: field.client_required,
+            })),
+    [publicMode, bookingForm.data, staffFields.data],
+  );
+  const [answers, setAnswers] = useState<Answers>({});
+  const answersKey = useDebouncedValue(JSON.stringify(answeredOnly(answers)));
+  const settledAnswers = useMemo(() => JSON.parse(answersKey) as Answers, [answersKey]);
+  const hasMatching = questions.some((question) => question.match_rule !== 'none');
+  const publicMatches = usePublicMatchingQuery(
+    { organization: organizationSlug, answers: settledAnswers },
+    { skip: !publicMode || !hasMatching },
+  );
+  const staffMatches = useStaffMatchingQuery(settledAnswers, { skip: publicMode || !hasMatching });
+  const matchFor = new Map((staffMatches.data?.coaches ?? []).map((coach) => [coach.id, coach]));
+  const [overrideReason, setOverrideReason] = useState('');
+  const [questionError, setQuestionError] = useState('');
   const availableInstructors = publicMode
-    ? (publicInstructors.data ?? [])
+    ? ((hasMatching ? publicMatches.data : publicInstructors.data) ?? [])
     : (instructors.data?.filter((item) => item.is_available_for_booking) ?? []);
   // Links from Team availability pre-select the coach and the coach-local date.
   const [searchParams] = useSearchParams();
@@ -105,15 +153,19 @@ export function BookingPage({
   const [create, result] = useCreateAppointmentMutation();
   const [createPublic, publicResult] = useCreatePublicAppointmentMutation();
   const instructor = availableInstructors.find((item) => item.id === instructorId);
-  const slotArgs = { instructorId, start: day, end: day, duration, organization: organizationSlug };
+  // A coach who no longer suits the answers drops out of the list (clients) and is unselected.
+  const coachId = instructor ? instructorId : '';
+  const mismatch = !publicMode && coachId ? matchFor.get(coachId) : undefined;
+  const needsOverride = Boolean(mismatch && !mismatch.matches);
+  const slotArgs = { instructorId: coachId, start: day, end: day, duration, organization: organizationSlug };
   const privateSlotQuery = useAvailableSlotsQuery(slotArgs, {
-    skip: publicMode || !instructorId || step !== 1,
+    skip: publicMode || !coachId || step !== 1,
     pollingInterval: 15_000,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
   });
   const publicSlotQuery = usePublicAvailableSlotsQuery(slotArgs, {
-    skip: !publicMode || !instructorId || step !== 1,
+    skip: !publicMode || !coachId || step !== 1,
     pollingInterval: 15_000,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
@@ -146,7 +198,8 @@ export function BookingPage({
   const dates = useMemo(() => Array.from({ length: 14 }, (_unused, index) => addDays(new Date(), index + 1)), []);
 
   async function confirm(values: Values) {
-    if (!instructorId || !slot) return;
+    if (!coachId || !slot) return;
+    const given = answeredOnly(answers);
     const { notes, meeting_url, website, email, phone, ...rest } = values;
     const student = {
       ...rest,
@@ -162,6 +215,7 @@ export function BookingPage({
             student,
             notes,
             website: website ?? '',
+            answers: given,
             idempotencyKey: idempotencyKey.current,
             organization: organizationSlug,
           }).unwrap()
@@ -172,6 +226,8 @@ export function BookingPage({
             student,
             notes,
             meeting_url: meeting_url?.trim() || null,
+            answers: given,
+            override_reason: needsOverride ? overrideReason.trim() : null,
             idempotencyKey: idempotencyKey.current,
           }).unwrap();
       setCreated(appointment);
@@ -194,7 +250,19 @@ export function BookingPage({
     setStep(1);
     setInstructorId('');
     setSlot('');
+    setAnswers({});
+    setOverrideReason('');
     form.reset();
+  }
+
+  function continueToDetails() {
+    const missing = publicMode ? missingRequired(questions, answers) : [];
+    if (missing.length) {
+      setQuestionError(`Please answer: ${missing.join(', ')}.`);
+      return;
+    }
+    setQuestionError('');
+    setStep(2);
   }
 
   const date = new Date(`${day}T12:00:00`);
@@ -263,14 +331,42 @@ export function BookingPage({
       {step === 1 && (
         <div className="grid gap-5 lg:grid-cols-[.9fr_1.1fr]">
           <Card className="p-5 sm:p-6">
+            {questions.length > 0 && (
+              <section aria-labelledby="booking-questions" className="mb-7 border-b border-neutral-100 pb-7">
+                <h3 id="booking-questions" className="font-semibold text-neutral-900">
+                  About the student
+                </h3>
+                <p className="mt-1 text-sm text-neutral-500">
+                  {hasMatching
+                    ? publicMode
+                      ? 'Your answers show the coaches who suit you.'
+                      : 'Coaches are checked against these answers.'
+                    : 'This helps the coach prepare.'}
+                </p>
+                <div className="mt-4 space-y-4">
+                  {questions.map((question) => (
+                    <QuestionInput
+                      key={question.id}
+                      question={question}
+                      value={answers[question.id]}
+                      onChange={(value) => {
+                        setAnswers((current) => ({ ...current, [question.id]: value }));
+                        setQuestionError('');
+                      }}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
             <h3 className="font-semibold text-neutral-900">1. Choose an instructor</h3>
             <label className="mt-5 block text-sm font-medium text-neutral-700">
               Available coaches
               <select
-                value={instructorId}
+                value={coachId}
                 onChange={(event) => {
                   setInstructorId(event.target.value);
                   setSlot('');
+                  setOverrideReason('');
                   const selected = availableInstructors.find((item) => item.id === event.target.value);
                   form.setValue(
                     'meeting_url',
@@ -286,10 +382,52 @@ export function BookingPage({
                 {availableInstructors.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.display_name}
+                    {matchFor.get(item.id)?.matches === false ? ' (doesn’t match the answers)' : ''}
                   </option>
                 ))}
               </select>
             </label>
+            {publicMode && hasMatching && publicMatches.data?.length === 0 && (
+              <p role="status" className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-900">
+                No coach is available for these answers yet. Contact the academy
+                {publicSettings.data?.academy_contact_phone
+                  ? ` on ${publicSettings.data.academy_contact_phone}`
+                  : ''}{' '}
+                and they’ll help.
+              </p>
+            )}
+            {mismatch && mismatch.matches && mismatch.unfilled.length > 0 && (
+              <p className="mt-3 text-xs text-neutral-500">
+                {mismatch.display_name} hasn’t filled in {mismatch.unfilled.join(', ')} yet, so it wasn’t checked.
+              </p>
+            )}
+            {needsOverride && mismatch && (
+              <div role="alert" className="mt-4 rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm">
+                <p className="flex items-center gap-2 font-semibold text-warning-900">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  {mismatch.display_name} doesn’t match these answers
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-warning-900">
+                  {mismatch.mismatches.map((item) => (
+                    <li key={item.field_id}>
+                      {item.label}: {item.reason}
+                    </li>
+                  ))}
+                </ul>
+                <label className="mt-3 block font-medium text-neutral-800">
+                  Reason to book anyway
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={overrideReason}
+                    onChange={(event) => setOverrideReason(event.target.value)}
+                    placeholder="e.g. The coach already knows this student"
+                    className="mt-1.5 block w-full rounded-lg border border-neutral-300 bg-surface px-3 py-2 text-sm"
+                  />
+                </label>
+                <p className="mt-1 text-xs text-neutral-600">The reason is saved with the booking.</p>
+              </div>
+            )}
             <label className="mt-4 block text-sm font-medium text-neutral-700">
               Demo duration
               <select
@@ -374,7 +512,7 @@ export function BookingPage({
                 <Clock3 size={19} />
               </span>
             </div>
-            {!instructorId ? (
+            {!coachId ? (
               <EmptySlots>Select an instructor to see available times.</EmptySlots>
             ) : slotQuery.isFetching ? (
               <div aria-label="Loading available times" className="mt-7 grid grid-cols-3 gap-2">
@@ -409,8 +547,17 @@ export function BookingPage({
             ) : (
               <EmptySlots>No times available this day. Choose another date or instructor.</EmptySlots>
             )}
+            {questionError && (
+              <p role="alert" className="mt-6 rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
+                {questionError}
+              </p>
+            )}
             <div className="mt-8 flex justify-end">
-              <Button className="w-full sm:w-auto" disabled={!slot} onClick={() => setStep(2)}>
+              <Button
+                className="w-full sm:w-auto"
+                disabled={!slot || (needsOverride && overrideReason.trim().length < 3)}
+                onClick={continueToDetails}
+              >
                 Continue <ChevronRight size={16} />
               </Button>
             </div>
@@ -557,6 +704,10 @@ export function BookingPage({
                   ]
                 : []),
               ...(!publicMode ? [['Meeting link', form.getValues('meeting_url') || 'Not set']] : []),
+              ...questions
+                .filter((question) => answeredOnly(answers)[question.id] !== undefined)
+                .map((question) => [question.label, describeAnswer(question, answers[question.id])]),
+              ...(needsOverride ? [['Booked anyway because', overrideReason.trim()]] : []),
             ].map(([label, value]) => (
               <div key={label} className="grid grid-cols-[100px_1fr] gap-3 px-4 py-3 text-sm sm:grid-cols-[120px_1fr]">
                 <span className="text-neutral-500">{label}</span>
@@ -647,6 +798,13 @@ export function BookingPage({
       )}
     </div>
   );
+}
+
+function describeAnswer(question: Question, value: unknown): string {
+  const labels = new Map(question.options.map((option) => [option.id, option.label]));
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.map((item) => labels.get(String(item)) ?? String(item)).join(', ');
+  return labels.get(String(value)) ?? String(value);
 }
 
 function EmptySlots({ children }: { children: string }) {
