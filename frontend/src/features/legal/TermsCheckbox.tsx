@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-
+// Plain links (not router links), so these also work on pages rendered outside the router.
 const link = 'font-semibold text-accent-700 underline underline-offset-2';
 
 /** "I accept the terms and privacy policy" for whoever registers an organisation. */
@@ -14,13 +13,13 @@ export function TermsCheckbox({ checked, onChange }: { checked: boolean; onChang
       />
       <span>
         I accept the{' '}
-        <Link to="/terms" target="_blank" className={link}>
+        <a href="/terms" target="_blank" rel="noopener noreferrer" className={link}>
           terms of service
-        </Link>{' '}
+        </a>{' '}
         and the{' '}
-        <Link to="/privacy" target="_blank" className={link}>
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className={link}>
           privacy policy
-        </Link>
+        </a>
         , and I’ll ask only for the information my organisation needs.
       </span>
     </label>
@@ -31,12 +30,12 @@ export function TermsCheckbox({ checked, onChange }: { checked: boolean; onChang
 export function LegalLinks({ className = '' }: { className?: string }) {
   return (
     <nav aria-label="Legal" className={`flex justify-center gap-4 text-xs text-neutral-500 ${className}`}>
-      <Link to="/privacy" className="underline-offset-4 hover:text-neutral-800 hover:underline">
+      <a href="/privacy" className="underline-offset-4 hover:text-neutral-800 hover:underline">
         Privacy
-      </Link>
-      <Link to="/terms" className="underline-offset-4 hover:text-neutral-800 hover:underline">
+      </a>
+      <a href="/terms" className="underline-offset-4 hover:text-neutral-800 hover:underline">
         Terms
-      </Link>
+      </a>
     </nav>
   );
 }
