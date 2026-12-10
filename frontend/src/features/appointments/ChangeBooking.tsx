@@ -112,57 +112,87 @@ export function ChangeBooking({
   );
 }
 
+/** Calendar date of an instant in a time zone, as yyyy-MM-dd (sortable, used as a key). */
+function dayIn(value: Date, zone: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    value,
+  );
+}
+
 function MoveBooking({ token, zone, onDone }: { token: string; zone: string; onDone: () => void }) {
-  const days = useMemo(() => Array.from({ length: 14 }, (_unused, index) => addDays(new Date(), index + 1)), []);
-  const [day, setDay] = useState(() => format(days[0] ?? new Date(), 'yyyy-MM-dd'));
+  // One request for the next two weeks, so days without free times can be shown as unavailable
+  // and the picker opens on the first day that has some (the notice period often empties tomorrow).
+  const days = useMemo(() => Array.from({ length: 15 }, (_unused, index) => addDays(new Date(), index)), []);
+  const slots = useClientRescheduleSlotsQuery({
+    token,
+    start: format(days[0] ?? new Date(), 'yyyy-MM-dd'),
+    end: format(days[days.length - 1] ?? new Date(), 'yyyy-MM-dd'),
+  });
+  const byDay = useMemo(() => {
+    const grouped = new Map<string, string[]>();
+    for (const value of slots.data?.slots ?? []) {
+      const key = dayIn(new Date(value), zone);
+      grouped.set(key, [...(grouped.get(key) ?? []), value]);
+    }
+    return grouped;
+  }, [slots.data, zone]);
+  const dayKeys = useMemo(() => [...new Set(days.map((item) => dayIn(item, zone)))], [days, zone]);
+  const [picked, setPicked] = useState('');
+  const day = picked || dayKeys.find((key) => byDay.has(key)) || '';
+  const times = byDay.get(day) ?? [];
   const [chosen, setChosen] = useState('');
-  const slots = useClientRescheduleSlotsQuery({ token, start: day, end: day });
   const [move, result] = useClientRescheduleBookingMutation();
   const [error, setError] = useState('');
   const { notify } = useToast();
+  const label = (key: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${key}T12:00:00Z`).toLocaleDateString([], { ...options, timeZone: 'UTC' });
 
   return (
     <div className="mt-4 rounded-xl border border-neutral-200 p-4">
       <p className="text-sm font-medium text-neutral-800">Choose a new day</p>
-      <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-        {days.map((item) => {
-          const key = format(item, 'yyyy-MM-dd');
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={key === day}
-              onClick={() => {
-                setDay(key);
-                setChosen('');
-              }}
-              className={`min-w-14 shrink-0 rounded-lg border px-2 py-2 text-center text-xs ${key === day ? 'border-accent-600 bg-accent-50 text-accent-800' : 'border-neutral-200 text-neutral-700'}`}
-            >
-              <span className="block">{format(item, 'EEE')}</span>
-              <span className="block text-base font-semibold">{format(item, 'd')}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-3 text-xs text-neutral-500">Times in {zone}</p>
-      {slots.isFetching ? (
-        <div className="mt-2 h-20 animate-pulse rounded-lg bg-neutral-100" aria-busy="true" />
-      ) : slots.data?.slots.length ? (
-        <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {slots.data.slots.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={chosen === value}
-              onClick={() => setChosen(value)}
-              className={`min-h-10 rounded-lg border text-sm font-semibold ${chosen === value ? 'border-accent-600 bg-accent text-on-accent' : 'border-neutral-200 text-accent-700 hover:bg-accent-50'}`}
-            >
-              {new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}
-            </button>
-          ))}
-        </div>
+      {slots.isLoading ? (
+        <div className="mt-2 h-28 animate-pulse rounded-lg bg-neutral-100" aria-busy="true" />
+      ) : byDay.size === 0 ? (
+        <p className="mt-2 text-sm text-neutral-500">No free times in the next two weeks. Please contact us instead.</p>
       ) : (
-        <p className="mt-2 text-sm text-neutral-500">No free times this day. Try another day.</p>
+        <>
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+            {dayKeys.map((key) => {
+              const free = byDay.has(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={!free}
+                  aria-pressed={key === day}
+                  aria-label={`${label(key, { weekday: 'long', day: 'numeric', month: 'long' })}${free ? '' : ', no free times'}`}
+                  onClick={() => {
+                    setPicked(key);
+                    setChosen('');
+                  }}
+                  className={`min-w-14 shrink-0 rounded-lg border px-2 py-2 text-center text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:text-neutral-400 ${key === day ? 'border-accent-600 bg-accent-50 text-accent-800' : 'border-neutral-200 text-neutral-700'}`}
+                >
+                  <span className="block">{label(key, { weekday: 'short' })}</span>
+                  <span className="block text-base font-semibold">{label(key, { day: 'numeric' })}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-xs text-neutral-500">Times in {zone}</p>
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {times.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={chosen === value}
+                onClick={() => setChosen(value)}
+                className={`min-h-10 rounded-lg border text-sm font-semibold ${chosen === value ? 'border-accent-600 bg-accent text-on-accent' : 'border-neutral-200 text-accent-700 hover:bg-accent-50'}`}
+              >
+                {new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}
+              </button>
+            ))}
+          </div>
+        </>
       )}
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-700">
