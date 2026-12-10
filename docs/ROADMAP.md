@@ -95,13 +95,22 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
 
 ## Reminders for the owner
 
-- **Screenshot checks need a full re-run** (`npm run test:visual:update`, then review the
-  images): the run was stopped for low memory after the "own words" change, and later steps
-  changed several screens (homepage, booking consent, checklist, team numbers, branding,
-  calendar card). Run it before pushing to GitHub.
-- **Google Calendar sync** needs the Calendar API, two extra scopes and a redirect URI in your
-  Google Cloud project, and Google's verification before everyone can use it (see
-  `docs/setup-google-sign-in.md`).
+### Setup checklist (status as of 2026-12-10)
+
+| Item | Status | What's left |
+|---|---|---|
+| Google sign-in and sign-up, local | ✅ Keys in `.env` (2026-12-10); server sends people to Google | Owner signs in once with a Google account listed as a **test user** to confirm. Click **Publish app** in Google Auth Platform to open it to everyone. |
+| Google sign-in on the live server | ⏳ Later | Add redirect URI `https://YOUR-DOMAIN/api/v1/auth/google/callback` to the same Google client; put the same two keys in `.env.oci`. |
+| Google Calendar sync | ⏳ Built and tested, not switched on in Google | In the same Google project: enable **Google Calendar API**, add scopes `calendar.events` and `calendar.freebusy`, add redirect URI `http://localhost:5173/api/v1/calendar/google/callback` (and the live one). Works for test users at once; everyone else after Google's verification (needs the live `/privacy` URL). |
+| Real email (Gmail) | ⏳ Locally all email goes to **Mailpit** (http://localhost:8025), a test inbox; nothing reaches real people | On the server: `SMTP_*` + Gmail App Password in `.env.oci` (see `docs/setup-email.md`). Local real-Gmail testing is optional and needs a small compose change. |
+| Razorpay keys | ⏳ | Test keys, then live keys (`docs/setup-razorpay.md`). |
+| Screenshot checks | ✅ Full re-run done and reviewed 2026-12-10; pushed to GitHub | Re-run `npm run test:visual:update` after screen changes. |
+| GitHub CI | Fix pushed 2026-12-10 (`13bc7ff`) | Confirm the run is green. |
+
+**Google keys, where they come from** (Google Cloud → project **Meeting Scheduler** → Google Auth
+Platform → **Clients**). The **client secret is shown only once** when created: keep a copy in a
+password manager. If lost, add a new secret on the same client and update `.env` / `.env.oci`.
+Secrets never go in chat or Git.
 
 - **Legal pages need your details and a lawyer's review before launch.** `/terms` and `/privacy`
   were written for India's DPDP Act 2023 and how this app actually handles data, but they are a
@@ -118,7 +127,7 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
   DMARC set up.
 - **Credentials to create** (never paste them into chat; put them in `.env` / `.env.oci`):
   - Gmail App Password for `shouldispell@gmail.com` (`SMTP_USER`, `SMTP_PASSWORD`).
-  - Google sign-in client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). See
+  - Google sign-in client: ✅ created and in local `.env` (2026-12-10). See
     `docs/setup-google-sign-in.md`.
   - Razorpay test keys, then live keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
     `RAZORPAY_WEBHOOK_SECRET`). See `docs/setup-razorpay.md`.

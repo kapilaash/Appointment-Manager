@@ -6,20 +6,26 @@ email + password with an emailed code.
 1. Open <https://console.cloud.google.com/>, signed in with the Google account that will own
    the app (ideally a dedicated one, not a personal account).
 2. Create a project, e.g. **Meeting Scheduler** (top bar → project picker → New project).
-3. **APIs & Services → OAuth consent screen**:
+3. **Google Auth Platform** (search for it in the top bar; older consoles call it
+   **APIs & Services → OAuth consent screen**) → **Get started**:
    - User type **External** → Create.
    - App name **Meeting Scheduler**, support email, developer contact email.
    - Scopes: add only `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`
      (these are "non-sensitive", so Google doesn't need to review the app).
    - Add your site's domain under **Authorised domains** when you have one.
-   - Click **Publish app** when you're ready for the public (while "Testing", only listed test
-     users can sign in).
-4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - **Audience → Test users**: add your own Gmail and any testers. While the app is in
+     "Testing", only these people can sign in. Click **Publish app** when you're ready for the
+     public (with only these three scopes, Google doesn't need to review it).
+4. **Clients → Create client** (older consoles: **Credentials → Create credentials → OAuth
+   client ID**):
    - Application type **Web application**, name e.g. "Meeting Scheduler web".
    - **Authorised redirect URIs** (exactly, no trailing slash):
      - local: `http://localhost:5173/api/v1/auth/google/callback`
      - live: `https://YOUR-DOMAIN/api/v1/auth/google/callback`
-   - Create, then copy the **Client ID** and **Client secret**.
+   - Create, then copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the
+     **Client secret** (starts with `GOCSPX-`). **The secret is shown only once**: copy it or
+     click **Download JSON** now, and keep it in a password manager. If it's lost, add a new
+     secret on the same client and update `.env` / `.env.oci`.
 5. Put them in `.env` (local) or `.env.oci` (server) — never in chat or Git:
 
    ```
