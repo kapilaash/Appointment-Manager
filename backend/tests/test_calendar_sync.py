@@ -70,6 +70,7 @@ async def google(monkeypatch):
     fake = FakeGoogle()
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "client-id")
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "client-secret")
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", False)  # this test is about the calendar, not email
     monkeypatch.setattr(
         gcal, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake.handler))
     )
