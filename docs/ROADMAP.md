@@ -107,6 +107,20 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
 | Screenshot checks | ✅ Full re-run done and reviewed 2026-12-10; pushed to GitHub | Re-run `npm run test:visual:update` after screen changes. |
 | GitHub CI | Fix pushed 2026-12-10 (`13bc7ff`) | Confirm the run is green. |
 
+### Launch day, in order (remind the owner when the live server is being set up)
+
+1. **Decide the final name first** (it goes into the domain, Google's consent screen and emails).
+2. Buy the domain; create the Oracle server; fill `.env.oci` (keys, `LEGAL_*`, Gmail).
+3. Google Cloud, same client: add the live redirect URIs
+   `https://DOMAIN/api/v1/auth/google/callback` and `https://DOMAIN/api/v1/calendar/google/callback`,
+   and the domain under **Branding → Authorised domains**.
+4. **Google Auth Platform → Audience → Publish app** (owner decided 2026-12-10 to do this at
+   launch). Sign-in then works for everyone at once (basic scopes, no review).
+5. Request Google's verification for Calendar sync (sensitive scopes; needs the live homepage,
+   `/privacy`, `/terms` and a short screen recording). Until approved: warning screen, 100 users.
+6. Razorpay live keys and webhook to `https://DOMAIN/...` (`docs/setup-razorpay.md`).
+7. Change the weak admin password; create the platform owner account; remove old test coaches.
+
 **Google keys, where they come from** (Google Cloud → project **Meeting Scheduler** → Google Auth
 Platform → **Clients**). The **client secret is shown only once** when created: keep a copy in a
 password manager. If lost, add a new secret on the same client and update `.env` / `.env.oci`.
