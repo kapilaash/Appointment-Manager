@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { getCountryCode, getTimeZones } from '@vvo/tzdb';
 
 const locale = Intl.DateTimeFormat().resolvedOptions().locale || 'en';
@@ -40,6 +41,9 @@ export function TimeZoneSelect({
   countryLabel = 'Country',
   timezoneLabel = 'Time zone',
 }: Props) {
+  // Labels point at their select (not wrap it), so each accessible name is just the label text.
+  const countryId = useId();
+  const timezoneId = useId();
   const selectedCountry = countryCode || getCountryCode(timezone) || '';
   const countryZones = timeZones.filter((zone) => zone.countryCode === selectedCountry);
   const matchingZone = countryZones.find((zone) => zone.group.includes(timezone));
@@ -47,9 +51,12 @@ export function TimeZoneSelect({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block text-sm font-medium text-neutral-700">
-        {countryLabel}
+      <div className="text-sm font-medium text-neutral-700">
+        <label htmlFor={countryId} className="block text-sm font-medium text-neutral-700">
+          {countryLabel}
+        </label>
         <select
+          id={countryId}
           required={required}
           disabled={disabled}
           value={selectedCountry}
@@ -66,10 +73,13 @@ export function TimeZoneSelect({
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-sm font-medium text-neutral-700">
-        {timezoneLabel}
+      </div>
+      <div className="text-sm font-medium text-neutral-700">
+        <label htmlFor={timezoneId} className="block text-sm font-medium text-neutral-700">
+          {timezoneLabel}
+        </label>
         <select
+          id={timezoneId}
           required={required}
           disabled={disabled || !selectedCountry}
           value={selectedZone}
@@ -84,7 +94,7 @@ export function TimeZoneSelect({
             </option>
           ))}
         </select>
-      </label>
+      </div>
       <p className="text-xs font-normal text-neutral-500 sm:col-span-2">
         Times use the selected IANA region and follow its daylight saving time rules automatically.
       </p>
