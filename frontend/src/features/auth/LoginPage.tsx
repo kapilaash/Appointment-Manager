@@ -186,16 +186,6 @@ export const LoginPage: React.FC = () => {
       }
     >
       {(errorMessage ?? googleNotice) && <ErrorBox message={(errorMessage ?? googleNotice)!} />}
-      {platform.data?.google_enabled && (
-        <div className="mt-7 space-y-5">
-          <GoogleButton href={googleSignInUrl('signin')} label="Sign in with Google" />
-          <div className="flex items-center gap-3 text-xs text-neutral-500" aria-hidden="true">
-            <span className="h-px flex-1 bg-neutral-200" />
-            or
-            <span className="h-px flex-1 bg-neutral-200" />
-          </div>
-        </div>
-      )}
       <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
         <div>
           <label htmlFor="login-email" className="block text-sm font-semibold text-neutral-800">
@@ -239,6 +229,18 @@ export const LoginPage: React.FC = () => {
           {isLoading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      {/* Most people here sign in with their email and password (and two-step codes need it), so
+          the form comes first and Google is the alternative below it. */}
+      {platform.data?.google_enabled && (
+        <div className="mt-6 space-y-5">
+          <div className="flex items-center gap-3 text-xs text-neutral-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-neutral-200" />
+            or
+            <span className="h-px flex-1 bg-neutral-200" />
+          </div>
+          <GoogleButton href={googleSignInUrl('signin')} label="Sign in with Google" />
+        </div>
+      )}
       <SavedBookingLinks />
     </AuthLayout>
   );
