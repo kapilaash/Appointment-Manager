@@ -32,7 +32,7 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 | Verification email sender | `shouldispell@gmail.com` for now (expect spam folder) | Owner, 2026-11-30 |
 | Data isolation | Shared PostgreSQL database, `organization_id` on every organisation-owned row, enforced by row-level security in the database as well as in code | Engineering |
 | GitHub | Work stays local unless the owner asks to push | Owner, 2026-11-30 |
-| Hosting | One Oracle Cloud Always Free VM runs everything (Docker Compose) | Owner, 2026-11 |
+| Hosting | One server runs everything (Docker Compose). Oracle Always Free planned; Oracle sign-in is blocked, so the 2026-12-11 plan is DigitalOcean Bangalore on student credit (see Reminders → Hosting) | Owner, 2026-11 / 2026-12-11 |
 | Owner Insights | Counts only (no client details); permanent daily counts per organisation, never cleaned up | Owner, 2026-12-08 |
 | Coach skills & matching | Each organisation defines its own fields (no code per industry); bookings show only matching coaches; admins may override with a warning, recorded | Owner, 2026-12-08 |
 | Automatic WhatsApp (Business Platform) | Later, as a Premium feature, once organisations pay | Owner, 2026-12-08 |
@@ -106,6 +106,22 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
 | Razorpay keys | ⏳ | Test keys, then live keys (`docs/setup-razorpay.md`). |
 | Screenshot checks | ✅ Full re-run done and reviewed 2026-12-10; pushed to GitHub | Re-run `npm run test:visual:update` after screen changes. |
 | GitHub CI | Fix pushed 2026-12-10 (`13bc7ff`) | Confirm the run is green. |
+
+### Hosting (status 2026-12-11)
+
+- **Oracle Always Free:** the owner can't sign in. The Oracle Mobile Authenticator app crashes
+  on open and the email code never arrives. **Next:** update the app (never uninstall or clear
+  its data), then ask Oracle support to *reset MFA for the cloud account*. Don't create a
+  second Oracle account. An API key is ready at `~/.oci/` (fingerprint `72:71:d0:…:21:dd`) and
+  the OCI CLI is in `~/.oci/cli-venv`, for when access is back.
+- **Owner wants no hosting cost.** Plan: the owner's sister (a student) gets the GitHub Student
+  Pack, then the **DigitalOcean $200 / 12-month credit**. The account is in her name, and she
+  should check the offer's terms allow a business site. A 2 GB server in Bangalore (about
+  $12/month) fits the credit for a year. She invites the owner to her DigitalOcean team, and
+  the owner keeps the API token in a local file, never in chat. Set a $5 billing alert.
+- **Fallbacks:** Google Cloud's free e2-micro (1 GB, US only; leave out monitoring, add swap).
+  Azure for Students ($100, no card). After the credit ends, move to Oracle (if recovered) or
+  pay about ₹1,000/month.
 
 ### Launch day, in order (remind the owner when the live server is being set up)
 
