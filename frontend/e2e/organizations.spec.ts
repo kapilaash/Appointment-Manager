@@ -11,7 +11,7 @@ async function emailCode(page: Page, address: string): Promise<string> {
     .poll(
       async () => {
         const message = (await mailTo(page.request, address)).find((item) =>
-          item.Subject.startsWith('Your Meeting Scheduler code'),
+          item.Subject.startsWith('Your TimeOkay code'),
         );
         if (message) code = (await mailText(page.request, message.ID)).match(/\b\d{6}\b/)?.[0] ?? '';
         return code;
@@ -67,7 +67,7 @@ test('an organisation registers, waits for approval, opens its booking page, and
   const ownerContext = await browser.newContext();
   const owner = await ownerContext.newPage();
   await signIn(owner, ownerEmail, ownerPassword);
-  await expect(owner.getByRole('heading', { name: 'Meeting Scheduler' })).toBeVisible({ timeout: 30_000 });
+  await expect(owner.getByRole('heading', { name: 'TimeOkay' })).toBeVisible({ timeout: 30_000 });
   await owner.getByRole('link', { name: 'Organisations', exact: true }).click();
   const application = owner.getByRole('article', { name: `Organisation ${orgName}` });
   await expect(application).toContainText(founderEmail);
@@ -100,7 +100,7 @@ test('an organisation registers, waits for approval, opens its booking page, and
     owner.waitForEvent('download'),
     owner.getByRole('link', { name: 'Download CSV' }).click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/^meeting-scheduler-organisations-.*\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/^timeokay-organisations-.*\.csv$/);
   await row.getByRole('link', { name: orgName }).click();
   await expect(owner.getByRole('heading', { name: orgName })).toBeVisible();
   await expect(owner.getByText('Admins', { exact: true }).first()).toBeVisible();

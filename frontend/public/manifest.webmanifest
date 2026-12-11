@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Meeting Scheduler",
-  "short_name": "Scheduler",
+  "name": "TimeOkay",
+  "short_name": "TimeOkay",
   "description": "Bookings, coaches and availability for academies and tutors.",
   "start_url": "/",
   "scope": "/",

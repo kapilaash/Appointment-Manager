@@ -46,7 +46,7 @@ RESERVED_SLUGS = frozenset(
     {
         "admin", "api", "app", "appointments", "availability", "billing", "book", "book-demo",
         "booking-status", "calendar", "coaches", "dashboard", "docs", "forgot-password", "health",
-        "help", "infinity", "instructors", "meeting-scheduler", "login", "logout", "my-requests", "owner", "platform",
+        "help", "infinity", "instructors", "meeting-scheduler", "timeokay", "time-okay", "login", "logout", "my-requests", "owner", "platform",
         "privacy", "profile", "register", "requests", "reset-password", "settings", "signin", "signup",
         "terms", "fields", "pricing", "about", "contact", "features",
         "static", "students", "support", "team", "www",

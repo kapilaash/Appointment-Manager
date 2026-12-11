@@ -1,11 +1,11 @@
-# Meeting Scheduler: goal, decisions, progress
+# TimeOkay: goal, decisions, progress
 
 This file is the single place to see where the project stands. Update it whenever a part is
 finished or a decision changes.
 
 ## Goal
 
-**Meeting Scheduler** (called Infinity Scheduler until 2026-12-09) is a booking and scheduling service that many organisations (academies,
+**TimeOkay** (called Infinity Scheduler until 2026-12-09, then Meeting Scheduler until 2026-12-10) is a booking and scheduling service that many organisations (academies,
 tutors, coaching businesses) can use, including ones that can't afford paid tools like
 Calendly or even an email service. Thirumal Chess Academy is the first organisation on it.
 
@@ -21,7 +21,7 @@ Calendly or even an email service. Thirumal Chess Academy is the first organisat
 
 | Decision | Choice | By |
 |---|---|---|
-| Product name | Meeting Scheduler (was Infinity Scheduler); one setting: backend `PRODUCT_NAME`, frontend `src/lib/brand.ts` | Owner, 2026-12-09 |
+| Product name | **TimeOkay** (was Infinity Scheduler, then Meeting Scheduler); one setting: backend `PRODUCT_NAME`, frontend `src/lib/brand.ts` | Owner, 2026-12-10 |
 | New organisations | Approved by the platform owner | Owner, 2026-11-30 |
 | Admins | Each organisation has its own admins; platform owner account is separate | Owner, 2026-11-30 |
 | One person in several organisations | Yes; organisation admins decide who joins | Owner, 2026-11-30 |
@@ -109,7 +109,7 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
 
 ### Launch day, in order (remind the owner when the live server is being set up)
 
-1. **Decide the final name first** (it goes into the domain, Google's consent screen and emails).
+1. ~~Decide the final name~~ ✅ TimeOkay (2026-12-10). Buy `timeokay.com` / `.in` early.
 2. Buy the domain; create the Oracle server; fill `.env.oci` (keys, `LEGAL_*`, Gmail).
 3. Google Cloud, same client: add the live redirect URIs
    `https://DOMAIN/api/v1/auth/google/callback` and `https://DOMAIN/api/v1/calendar/google/callback`,
@@ -121,7 +121,7 @@ Decided against: Tamil/Hindi interface (owner: not needed for these users).
 6. Razorpay live keys and webhook to `https://DOMAIN/...` (`docs/setup-razorpay.md`).
 7. Change the weak admin password; create the platform owner account; remove old test coaches.
 
-**Google keys, where they come from** (Google Cloud → project **Meeting Scheduler** → Google Auth
+**Google keys, where they come from** (Google Cloud → project **Meeting Scheduler** (rename the app to TimeOkay there: Branding → App name) → Google Auth
 Platform → **Clients**). The **client secret is shown only once** when created: keep a copy in a
 password manager. If lost, add a new secret on the same client and update `.env` / `.env.oci`.
 Secrets never go in chat or Git.
@@ -131,9 +131,11 @@ Secrets never go in chat or Git.
   starting point, not legal advice. Set `LEGAL_NAME`, `LEGAL_CONTACT_EMAIL` (privacy questions and
   grievances) and `LEGAL_ADDRESS` in `.env.oci`; when the terms change, update `TERMS_VERSION`.
 
-- **The name "Meeting Scheduler" is not unique**: an App Store app already uses it and the term
-  is generic (hard to trademark or find in search). The owner plans to change the name later;
-  it is one setting (see Next, item 2).
+- **Name: TimeOkay** (chosen 2026-12-10). Checked that day: no app or company of that name found
+  in web search, and `timeokay.com`, `.in`, `.app`, `.co`, `.io` had no DNS records (very likely
+  unregistered). **Register `timeokay.com` (and `.in`) soon** before someone else does, and consider
+  an India trademark filing (classes 9 and 42) once revenue justifies it. Google Cloud: change the
+  consent screen's App name to TimeOkay.
 
 - **Professional email sender.** Verification codes come from `shouldispell@gmail.com` through
   Gmail for now and will often land in spam. Before real launch, move to a domain address with

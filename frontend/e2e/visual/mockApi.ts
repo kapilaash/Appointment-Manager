@@ -463,7 +463,7 @@ export async function mockApi(
       });
     if (path === '/public/platform')
       return respond(route, {
-        product_name: 'Meeting Scheduler',
+        product_name: 'TimeOkay',
         email_enabled: true,
         google_enabled: true,
         registration_open: true,

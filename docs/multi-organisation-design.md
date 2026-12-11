@@ -1,4 +1,4 @@
-# Multi-organisation design (Meeting Scheduler)
+# Multi-organisation design (TimeOkay)
 
 How one deployment serves many organisations safely. Read with `docs/ROADMAP.md`.
 

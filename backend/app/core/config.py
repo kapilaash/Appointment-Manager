@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     MAIL_FROM: str = "academy@chessplatform.com"
     # The product's name everywhere people see it (emails, two-step sign-in, pages). Change it
     # here (and in frontend/src/lib/brand.ts) to rename the product.
-    PRODUCT_NAME: str = "Meeting Scheduler"
+    PRODUCT_NAME: str = "TimeOkay"
     # Shown on the Terms and Privacy pages: who runs the service and how to reach them
     # (India's DPDP Act asks for a contact for privacy questions and complaints).
     LEGAL_NAME: str = ""
@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     LEGAL_ADDRESS: str = ""
     # Change when the terms change; organisations accept a specific version.
     TERMS_VERSION: str = "2026-12-09"
-    MAIL_FROM_NAME: str = "Meeting Scheduler"
+    MAIL_FROM_NAME: str = "TimeOkay"
     # Off = no email at all: staff are alerted in the app (bell + push) and admins contact
     # clients by WhatsApp or phone. Everything works either way.
     EMAIL_ENABLED: bool = True

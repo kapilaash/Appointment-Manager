@@ -79,9 +79,9 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: 'Meeting Scheduler', body: event.data ? event.data.text() : '' };
+    data = { title: 'TimeOkay', body: event.data ? event.data.text() : '' };
   }
-  const title = data.title || 'Meeting Scheduler';
+  const title = data.title || 'TimeOkay';
   event.waitUntil(
     (async () => {
       await self.registration.showNotification(title, {

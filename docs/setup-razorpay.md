@@ -8,7 +8,7 @@ owner console, and you move them to a plan by hand (Owner console → organisati
 1. Create an account at <https://dashboard.razorpay.com/> and stay in **Test mode** (toggle at
    the top).
 2. **Settings → API Keys → Generate test key**. Copy the Key ID (`rzp_test_...`) and Key Secret.
-3. **Subscriptions → Plans → Create plan**: e.g. "Meeting Scheduler Premium", monthly, the
+3. **Subscriptions → Plans → Create plan**: e.g. "TimeOkay Premium", monthly, the
    price you want. Copy the plan id (`plan_...`).
 4. In the app: **Owner console → Plans → Premium**: set the same price and paste the Razorpay
    plan id. (Keep the price here and in Razorpay the same.)
